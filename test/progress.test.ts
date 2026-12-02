@@ -82,6 +82,18 @@ test('raising the tempo locks elements again, and the old stats are kept', () =>
   assert.equal(state(p, 80, 'kick-and').state, 'mastered', 'and 80 is unchanged');
 });
 
+test('mastering at a faster tempo counts at every slower one', () => {
+  const p = master(newProgress(), 120, ids(4));
+  assert.equal(state(p, 120, 'kick-and').masteredAt, 120);
+  assert.equal(state(p, 100, 'kick-and').state, 'mastered', 'never played at 100');
+  assert.equal(state(p, 100, 'kick-and').masteredAt, 120);
+  assert.equal(state(p, 100, 'kick-and').accuracy, null, 'accuracy is still per tempo');
+  assert.equal(state(p, 100, 'crash1').state, 'unlocked');
+  assert.equal(state(p, 140, 'kick-and').state, 'locked', 'but not at a faster one');
+  const q = master(p, 100, ['kick-and']);
+  assert.equal(state(q, 100, 'kick-and').masteredAt, 100, 'the closest tempo is named');
+});
+
 test('a tempo is never changed by playing', () => {
   const p = master(newProgress(), 80, ids(3));
   assert.equal(p.tempo, 60);
