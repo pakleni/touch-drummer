@@ -89,7 +89,7 @@ export function App() {
   const page = useRoute();
   const pageName = t(PAGES.find(([id]) => id === page)![1]);
   useEffect(() => {
-    document.title = `touchdrummer: ${pageName}`;
+    document.title = `Touchdrummer: ${pageName}`;
   }, [pageName]);
   const midi = useMidi();
   const kit = midi.inputs[0];
