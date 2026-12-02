@@ -1,0 +1,207 @@
+import { barMs, type Bar, type Instrument, type Note, tickToMs } from './music.ts';
+
+export interface Hit {
+  inst: Instrument;
+  /** Milliseconds from the start of the bar, already latency-corrected. */
+  time: number;
+  velocity: number;
+  /** Lets the caller tell which hits were used. */
+  id?: number;
+}
+
+export interface GradeOptions {
+  /** A stroke this close to the click counts as accurate. */
+  toleranceMs: number;
+  ghostMax: number;
+  accentMin: number;
+  /** Judge open and closed hi-hat as the same pad. */
+  mergeHats: boolean;
+}
+
+export const DEFAULT_GRADE: GradeOptions = { toleranceMs: 50, ghostMax: 60, accentMin: 95, mergeHats: false };
+
+/** A stroke the bar asks for. Grace notes are strokes of their own. */
+export interface Expected {
+  note: Note;
+  grace: boolean;
+  /** When it should sound, ms from the start of the bar. */
+  time: number;
+  els: string[];
+}
+
+/** 'good' is within the tolerance, 'off' is a hit but too early or late. */
+export type Grade = 'good' | 'off' | 'miss' | 'wrong' | 'pending';
+
+export interface Result {
+  exp: Expected;
+  grade: Grade;
+  /** Positive means late. */
+  offset?: number;
+  hit?: Hit;
+  accurate: boolean;
+  dynamicOk?: boolean;
+}
+
+/** How far before the main stroke each grace note sits. */
+export const GRACE_GAP_MS = 35;
+const MIN_WINDOW_MS = 60;
+const MAX_WINDOW_MS = 120;
+const WRONG_PAD_MS = 60;
+
+export function expand(bar: Bar, bpm: number): Expected[] {
+  const out: Expected[] = [];
+  for (const note of bar.notes) {
+    const time = tickToMs(note.tick, bpm);
+    for (let g = 1; g <= (note.grace ?? 0); g++) {
+      out.push({ note, grace: true, time: time - (note.grace! - g + 1) * GRACE_GAP_MS, els: ['flam'] });
+    }
+    out.push({ note, grace: false, time, els: note.els });
+  }
+  return out.sort((a, b) => a.time - b.time);
+}
+
+/**
+ * Order-preserving assignment of hits to expected strokes: first maximise the
+ * number of matches, then minimise the total error. A hit may match a stroke only
+ * if it lies between `lo[i]` and `hi[i]` of it. Returns the hit index per stroke, or -1.
+ */
+export function align(expected: number[], actual: number[], lo: number[], hi: number[]): number[] {
+  const n = expected.length;
+  const m = actual.length;
+  const BIG = 1e7;
+  const best: Float64Array[] = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+  const gain = (i: number, j: number) => {
+    const d = actual[j]! - expected[i]!;
+    return d >= -lo[i]! && d <= hi[i]! ? BIG - Math.abs(d) : -Infinity;
+  };
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      best[i]![j] = Math.max(best[i - 1]![j]!, best[i]![j - 1]!, best[i - 1]![j - 1]! + gain(i - 1, j - 1));
+    }
+  }
+  const out = new Array<number>(n).fill(-1);
+  let i = n;
+  let j = m;
+  while (i > 0 && j > 0) {
+    if (best[i]![j] === best[i - 1]![j]) i--;
+    else if (best[i]![j] === best[i]![j - 1]) j--;
+    else {
+      out[i - 1] = j - 1;
+      i--;
+      j--;
+    }
+  }
+  return out;
+}
+
+/** Window around a stroke: tighter when its neighbours on the same pad are close. */
+function windows(times: number[]): number {
+  let gap = Infinity;
+  for (let i = 1; i < times.length; i++) gap = Math.min(gap, times[i]! - times[i - 1]!);
+  return Math.max(MIN_WINDOW_MS, Math.min(MAX_WINDOW_MS, gap * 0.75));
+}
+
+export interface BarGrade {
+  results: Result[];
+  /** True when every stroke was hit (a missed stroke fails the bar). */
+  passed: boolean;
+  /** False while some strokes can still be played. */
+  complete: boolean;
+}
+
+/**
+ * Grade one attempt at a bar. `now` is the time, in ms from the start of the bar,
+ * up to which the player has had a chance to play; later strokes stay pending.
+ * A stroke may be hit up to the end of the bar, but no later.
+ */
+export function gradeBar(bar: Bar, hits: Hit[], bpm: number, o: GradeOptions = DEFAULT_GRADE, now = Infinity): BarGrade {
+  const end = barMs(bpm);
+  const pad = (i: Instrument): Instrument => (o.mergeHats && i === 'openhat' ? 'hihat' : i);
+  const expected = expand(bar, bpm);
+  const results: Result[] = expected.map((exp) => ({ exp, grade: 'miss', accurate: false }));
+  const sorted = [...hits].sort((a, b) => a.time - b.time);
+  const used = new Set<Hit>();
+  const late = new Map<Result, number>();
+
+  for (const inst of new Set(expected.map((e) => pad(e.note.inst)))) {
+    const mine = results.filter((r) => pad(r.exp.note.inst) === inst);
+    const played = sorted.filter((h) => pad(h.inst) === inst);
+    const times = mine.map((r) => r.exp.time);
+    const window = windows(times);
+    const lo = mine.map(() => window);
+    const hi = mine.map((r) => Math.max(0, Math.min(window, end - r.exp.time)));
+    mine.forEach((r, i) => late.set(r, hi[i]!));
+    align(times, played.map((h) => h.time), lo, hi).forEach((j, i) => {
+      if (j < 0) return;
+      const r = mine[i]!;
+      const hit = played[j]!;
+      used.add(hit);
+      r.hit = hit;
+      r.offset = hit.time - r.exp.time;
+      r.dynamicOk =
+        r.exp.grace || r.exp.note.dyn === 'normal'
+          ? undefined
+          : r.exp.note.dyn === 'ghost'
+            ? hit.velocity <= o.ghostMax
+            : hit.velocity >= o.accentMin;
+      r.accurate = (r.exp.grace || Math.abs(r.offset) <= o.toleranceMs) && r.dynamicOk !== false;
+      r.grade = r.accurate || r.exp.grace ? 'good' : 'off';
+      if (r.exp.grace) r.offset = undefined;
+    });
+  }
+
+  for (const r of results) {
+    if (r.hit) continue;
+    if (r.exp.time + (late.get(r) ?? 0) > now) {
+      r.grade = 'pending';
+      continue;
+    }
+    // A stray hit right on a missed stroke is one mistake, not two.
+    const stray = sorted.find((h) => !used.has(h) && Math.abs(h.time - r.exp.time) <= WRONG_PAD_MS);
+    if (stray) {
+      used.add(stray);
+      r.grade = 'wrong';
+    }
+  }
+
+  const pending = results.some((r) => r.grade === 'pending');
+  return {
+    results,
+    passed: !pending && results.every((r) => r.grade === 'good' || r.grade === 'off'),
+    complete: !pending,
+  };
+}
+
+export interface Tally {
+  n: number;
+  ok: number;
+  /** Sum of signed offsets and how many there were, for the average. */
+  off: number;
+  m: number;
+}
+
+export const emptyTally = (): Tally => ({ n: 0, ok: 0, off: 0, m: 0 });
+
+/** Add the graded strokes of one attempt to per-element tallies. */
+export function tally(results: Result[], into: Record<string, Tally> = {}): Record<string, Tally> {
+  for (const r of results) {
+    if (r.grade === 'pending') continue;
+    for (const el of r.exp.els) {
+      const t = (into[el] ??= emptyTally());
+      t.n++;
+      if (r.accurate) t.ok++;
+      if (r.offset !== undefined) {
+        t.off += r.offset;
+        t.m++;
+      }
+    }
+  }
+  return into;
+}
+
+export function median(xs: number[]): number {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+}

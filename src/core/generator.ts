@@ -1,0 +1,366 @@
+import { barElements, ELEMENTS, isPlayable, tagBar } from './elements.ts';
+import { PHRASES } from './library.ts';
+import { BAR, type Bar, type Dynamic, type Instrument, type Note, type Phrase, PPQ, sortNotes } from './music.ts';
+import { makeRng, pick, type Rng } from './rng.ts';
+
+/** Builds one bar note by note, with helpers for the moves a drummer makes. */
+class Builder {
+  notes: Note[] = [];
+  fillFrom?: number;
+
+  add(tick: number, inst: Instrument, dyn: Dynamic = 'normal', grace?: 1 | 2) {
+    if (this.has(tick, inst)) return;
+    this.notes.push({ tick, inst, dyn, els: [], ...(grace ? { grace } : {}) });
+  }
+  remove(tick: number, ...insts: Instrument[]) {
+    this.notes = this.notes.filter((n) => !(n.tick === tick && insts.includes(n.inst)));
+  }
+  has(tick: number, inst: Instrument) {
+    return this.notes.some((n) => n.tick === tick && n.inst === inst);
+  }
+  busy(tick: number) {
+    return this.notes.some((n) => n.tick === tick);
+  }
+  /** Drop everything from a tick onward. */
+  cut(from: number) {
+    this.notes = this.notes.filter((n) => n.tick < from);
+  }
+  bar(source: string): Bar {
+    const bar: Bar = { notes: sortNotes(this.notes), source };
+    if (this.fillFrom !== undefined) bar.fillFrom = this.fillFrom;
+    return bar;
+  }
+}
+
+type Time = 'hat8' | 'hat16' | 'ride' | 'shuffle' | 'trip12';
+const AND_TICKS = [6, 18, 30, 42];
+const EA_TICKS = [3, 9, 15, 21, 27, 33, 39, 45];
+const BEAT_TICKS = [0, 12, 24, 36];
+
+const some = <T>(rng: Rng, items: T[], count: number): T[] => {
+  const pool = [...items];
+  const out: T[] = [];
+  while (out.length < count && pool.length) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]!);
+  return out;
+};
+
+interface Feature {
+  element: string;
+  /** Whether the feature fits the chosen way of keeping time. */
+  fits: (time: Time) => boolean;
+  apply: (b: Builder, time: Time, rng: Rng) => void;
+}
+
+const binary = (t: Time) => t !== 'shuffle' && t !== 'trip12';
+const cymbal = (time: Time): Instrument => (time === 'ride' ? 'ride' : 'hihat');
+
+const FEATURES: Feature[] = [
+  {
+    element: 'kick-and',
+    fits: binary,
+    apply: (b, _t, rng) => some(rng, AND_TICKS, 1 + (rng() < 0.4 ? 1 : 0)).forEach((t) => b.add(t, 'kick')),
+  },
+  {
+    element: 'crash1',
+    fits: () => true,
+    apply: (b) => {
+      b.remove(0, 'hihat', 'ride');
+      b.add(0, 'crash');
+    },
+  },
+  {
+    element: 'snare-and',
+    fits: binary,
+    apply: (b, _t, rng) => {
+      const free = AND_TICKS.filter((t) => !b.has(t, 'kick') && !b.has(t, 'snare'));
+      some(rng, free, 1).forEach((t) => b.add(t, 'snare'));
+    },
+  },
+  {
+    element: 'kick-ea',
+    fits: binary,
+    apply: (b, _t, rng) => {
+      const free = EA_TICKS.filter((t) => !b.has(t, 'snare'));
+      some(rng, free, 1 + (rng() < 0.4 ? 1 : 0)).forEach((t) => b.add(t, 'kick'));
+    },
+  },
+  {
+    element: 'snare16',
+    fits: binary,
+    apply: (b, time) => {
+      // A run on the last beat, as a left hand fill against the groove.
+      if (time === 'hat16') for (const t of [39, 42, 45]) b.remove(t, 'hihat');
+      for (const t of [39, 42, 45]) b.add(t, 'snare');
+    },
+  },
+  {
+    element: 'toms',
+    fits: binary,
+    apply: (b) => {
+      if (b.has(42, 'snare')) return;
+      b.remove(42, 'hihat', 'ride');
+      b.remove(45, 'hihat', 'ride');
+      b.add(42, 'tom1');
+      b.add(45, 'tom2');
+    },
+  },
+  {
+    element: 'open',
+    fits: (t) => t === 'hat8' || t === 'hat16',
+    apply: (b, _t, rng) => {
+      const t = some(rng, AND_TICKS, 1)[0]!;
+      b.remove(t, 'hihat');
+      b.add(t, 'openhat');
+    },
+  },
+  {
+    element: 'ghost',
+    fits: () => true,
+    apply: (b, time, rng) => {
+      const spots = time === 'shuffle' || time === 'trip12' ? [4, 8, 16, 20, 28, 32, 40, 44] : EA_TICKS;
+      const free = spots.filter((t) => !b.has(t, 'snare') && !b.has(t, 'kick'));
+      some(rng, free, 1 + Math.floor(rng() * 3)).forEach((t) => b.add(t, 'snare', 'ghost'));
+    },
+  },
+  {
+    element: 'accent',
+    fits: () => true,
+    apply: (b, time, rng) => {
+      const inst = cymbal(time);
+      const beats = some(rng, [0, 24], 1 + (rng() < 0.5 ? 1 : 0));
+      for (const n of b.notes) if (n.inst === inst && beats.includes(n.tick)) n.dyn = 'accent';
+      if (!b.notes.some((n) => n.dyn === 'accent')) for (const n of b.notes) if (n.inst === 'snare' && n.tick === 12) n.dyn = 'accent';
+    },
+  },
+  {
+    element: 'pedal',
+    fits: () => true,
+    apply: (b, _t, rng) => {
+      for (const t of rng() < 0.5 ? [12, 36] : BEAT_TICKS) b.add(t, 'pedal');
+    },
+  },
+  {
+    element: 'dkick',
+    fits: binary,
+    apply: (b, _t, rng) => {
+      const start = some(rng, [0, 6, 18, 24, 30, 36], 1)[0]!;
+      if (b.has(start, 'kick') && b.has(start + 3, 'kick')) return;
+      b.add(start, 'kick');
+      b.add(start + 3, 'kick');
+    },
+  },
+  {
+    element: 'flam',
+    fits: () => true,
+    apply: (b, _t, rng) => {
+      const grace: 1 | 2 = rng() < 0.5 ? 1 : 2;
+      for (const n of b.notes) if (n.inst === 'snare' && n.dyn === 'normal' && (n.tick === 12 || n.tick === 36) && (rng() < 0.6 || n.tick === 36)) n.grace = grace;
+    },
+  },
+  {
+    element: 'dbass',
+    fits: binary,
+    apply: (b, _t, rng) => {
+      const start = rng() < 0.5 ? 0 : 24;
+      for (let k = 0; k < 4; k++) b.add(start + k * 3, 'kick');
+    },
+  },
+];
+
+const LINEAR = [
+  { hihat: '-x-x--x--x-x--x-', snare: '----x--g----x--g', kick: 'x-x-----x-x-----' },
+  { hihat: '-xxx--x--xxx--x-', snare: '----x--g----x--g', kick: 'x----x--x----x--' },
+  { hihat: 'x-x--x-x-x--x-x-'.replace(/x/g, (c, i) => (i === 0 ? '-' : c)), snare: '----x-------x---', kick: 'x--x----x--x----' },
+];
+
+function linearBar(rng: Rng): Bar {
+  const spec = LINEAR[Math.floor(rng() * 2)]!;
+  const b = new Builder();
+  for (const [inst, steps] of Object.entries(spec) as [Instrument, string][]) {
+    [...steps].forEach((ch, i) => {
+      if (ch !== '-') b.add(i * 3, inst, ch === 'g' ? 'ghost' : 'normal');
+    });
+  }
+  return b.bar('linear');
+}
+
+function skeleton(time: Time): Builder {
+  const b = new Builder();
+  const hat = cymbal(time);
+  if (time === 'hat8' || time === 'ride') for (let t = 0; t < BAR; t += 6) b.add(t, hat);
+  if (time === 'hat16') for (let t = 0; t < BAR; t += 3) b.add(t, hat);
+  if (time === 'shuffle') for (let beat = 0; beat < 4; beat++) for (const o of [0, 8]) b.add(beat * PPQ + o, hat);
+  if (time === 'trip12') for (let t = 0; t < BAR; t += 4) b.add(t, hat);
+  b.add(0, 'kick');
+  b.add(24, 'kick');
+  b.add(12, 'snare');
+  b.add(36, 'snare');
+  // With sixteenths the same hand plays the snare, so the hat leaves it a gap.
+  if (time === 'hat16') {
+    b.remove(12, 'hihat');
+    b.remove(36, 'hihat');
+  }
+  return b;
+}
+
+const FEATURE_OF: Record<string, Feature> = Object.fromEntries(FEATURES.map((f) => [f.element, f]));
+const ATTEMPTS = 40;
+
+/** Check a freshly built bar: every stroke tagged, only unlocked elements, and playable. */
+function acceptable(bar: Bar, unlocked: Set<string>, target?: string, resolve = false): boolean {
+  tagBar(bar, { resolve });
+  if (!isPlayable(bar)) return false;
+  if (bar.notes.some((n) => n.els.length === 0)) return false;
+  const elements = barElements(bar);
+  for (const e of elements) if (!unlocked.has(e)) return false;
+  return !target || elements.has(target);
+}
+
+/** Make a bar from scratch that practises `target` using only unlocked elements. */
+export function generateBar(rng: Rng, unlocked: Set<string>, target?: string): Bar | null {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    if (target === 'linear') {
+      const bar = linearBar(rng);
+      if (acceptable(bar, unlocked, target)) return bar;
+      continue;
+    }
+    const times: Time[] = ['hat8'];
+    if (unlocked.has('hat16')) times.push('hat16');
+    if (unlocked.has('ride')) times.push('ride');
+    if (unlocked.has('trip')) times.push('shuffle', 'trip12');
+    let time: Time;
+    if (target === 'hat16') time = 'hat16';
+    else if (target === 'ride') time = 'ride';
+    else if (target === 'trip') time = rng() < 0.6 ? 'shuffle' : 'trip12';
+    else if (target === 'hat8') time = 'hat8';
+    else time = pick(rng, times, (t) => (t === 'hat8' ? 3 : 1));
+
+    const b = skeleton(time);
+    if (time !== 'hat16' && rng() < 0.2) {
+      for (const t of [12, 36]) b.add(t, 'kick');
+    }
+    const wanted = target && FEATURE_OF[target];
+    const extra = FEATURES.filter((f) => unlocked.has(f.element) && f.fits(time) && f.element !== target);
+    const chosen = [...(wanted && wanted.fits(time) ? [wanted] : []), ...some(rng, extra, rng() < 0.5 ? 1 : 0)];
+    if (wanted && !wanted.fits(time)) continue;
+    for (const f of chosen) f.apply(b, time, rng);
+    // The crash is always the last thing on its beat.
+    const bar = b.bar(`gen-${target ?? 'mix'}`);
+    if (acceptable(bar, unlocked, target)) return bar;
+  }
+  return null;
+}
+
+const FILL_CELLS = {
+  eighths: [0, 6],
+  sixteenths: [0, 3, 6, 9],
+  triplets: [0, 4, 8],
+  mixed: [0, 6, 9],
+};
+const DRUMS: Instrument[] = ['snare', 'tom1', 'tom2', 'floor'];
+
+/** A groove, a fill from beat 1, 3 or 4, and the bar that resolves it onto a crash. */
+export function generateFill(rng: Rng, unlocked: Set<string>): Phrase | null {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const groove = generateBar(rng, unlocked);
+    const resolve = generateBar(rng, unlocked, 'crash1');
+    if (!groove || !resolve) return null;
+
+    const beats = pick(rng, [2, 1, 4], (n) => (n === 2 ? 5 : n === 1 ? 3 : 2));
+    const fromBeat = 4 - beats;
+    const b = new Builder();
+    b.notes = groove.notes.map((n) => ({ ...n, els: [] }));
+    b.cut(fromBeat * PPQ);
+    b.fillFrom = fromBeat * PPQ;
+
+    const cells: (keyof typeof FILL_CELLS)[] = ['eighths'];
+    if (unlocked.has('snare16')) cells.push('sixteenths', 'mixed');
+    if (unlocked.has('trip')) cells.push('triplets');
+    const useToms = unlocked.has('toms') && rng() < 0.75;
+    for (let i = 0; i < beats; i++) {
+      const cell = FILL_CELLS[pick(rng, cells)];
+      // Move down the kit from the snare toward the floor tom.
+      const step = useToms ? Math.min(DRUMS.length - 1, Math.round((i * (DRUMS.length - 1)) / Math.max(1, beats - 1)) + (beats === 1 ? 1 : 0)) : 0;
+      for (const o of cell) b.add((fromBeat + i) * PPQ + o, DRUMS[step]!);
+    }
+    const bar = b.bar('gen-fill');
+    const second: Bar = { ...resolve, source: 'gen-fill' };
+    if (acceptable(bar, unlocked) && acceptable(second, unlocked, undefined, true)) {
+      // Tagging ran with the right context for each bar; run again to be sure the pair agrees.
+      return [bar, second];
+    }
+  }
+  return null;
+}
+
+export interface PlanOptions {
+  /** Elements open to play. */
+  unlocked: string[];
+  /** Higher weight means the element shows up more. */
+  weights: Record<string, number>;
+  bars: number;
+  preferMusical: boolean;
+  seed: number;
+}
+
+export interface Plan {
+  units: Phrase[];
+  /** The element the lesson leans on most. */
+  focus: string;
+}
+
+const BASE = PHRASES.find((p) => p[0]!.source === 'basic-1')!;
+
+/** Choose the bars of a lesson: a mix of the open elements, leaning on the weak ones. */
+export function planLesson({ unlocked, weights, bars, preferMusical, seed }: PlanOptions): Plan {
+  const rng = makeRng(seed);
+  const open = new Set(unlocked);
+  const ids = ELEMENTS.map((e) => e.id).filter((id) => open.has(id));
+  const weight = (id: string) => weights[id] ?? 1;
+  const focus = [...ids].sort((a, b) => weight(b) - weight(a))[0] ?? 'hat8';
+  const units: Phrase[] = [];
+  let left = bars;
+  let last: Phrase | undefined;
+  let guard = 0;
+
+  while (left > 0 && guard++ < bars * 20) {
+    // Repeating a bar now and then lets a pattern settle, as in real practice.
+    if (last && last.length <= left && rng() < 0.3) {
+      units.push(last);
+      left -= last.length;
+      continue;
+    }
+    const candidates = ids.filter((id) => id !== 'fill' || left >= 2);
+    if (!candidates.length) break;
+    const target = pick(rng, candidates, weight);
+    let phrase: Phrase | null = null;
+
+    if (preferMusical) {
+      const fits = PHRASES.filter(
+        (p) =>
+          p.length <= left &&
+          p !== last &&
+          p.every((bar) => bar.notes.every((n) => n.els.length && n.els.every((e) => open.has(e)))) &&
+          p.some((bar) => barElements(bar).has(target)),
+      );
+      if (fits.length) phrase = pick(rng, fits, (p) => p.reduce((sum, bar) => sum + [...barElements(bar)].reduce((s, e) => s + weight(e), 0), 0));
+    }
+    if (!phrase) {
+      if (target === 'fill') phrase = generateFill(rng, open);
+      else {
+        const bar = generateBar(rng, open, target);
+        phrase = bar ? [bar] : null;
+      }
+    }
+    if (!phrase) continue;
+    units.push(phrase);
+    last = phrase;
+    left -= phrase.length;
+  }
+  // Never hand back an empty lesson, even if every element has been locked by hand.
+  while (left > 0) {
+    units.push(BASE);
+    left -= BASE.length;
+  }
+  return { units, focus };
+}

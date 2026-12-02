@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { calibrate } from '../src/core/calibration.ts';
+import { LessonFlow } from '../src/core/flow.ts';
+import { parseNoteOn } from '../src/core/midimap.ts';
+import { type Bar, barMs, type Instrument, type Note, tickToMs } from '../src/core/music.ts';
+import { align, DEFAULT_GRADE, gradeBar, type Hit, tally } from '../src/core/scoring.ts';
+
+const BPM = 100; // 600 ms a beat, 50 ms a tick
+const note = (tick: number, inst: Instrument, dyn: Note['dyn'] = 'normal', els = ['x'], grace?: 1 | 2): Note => ({
+  tick,
+  inst,
+  dyn,
+  els,
+  ...(grace ? { grace } : {}),
+});
+const bar = (...notes: Note[]): Bar => ({ notes });
+const hit = (time: number, inst: Instrument, velocity = 80): Hit => ({ time, inst, velocity });
+const snares = bar(note(0, 'snare'), note(12, 'snare'), note(24, 'snare'), note(36, 'snare'));
+const onBeat = [0, 600, 1200, 1800].map((t) => hit(t, 'snare'));
+
+test('a clean bar passes with every stroke accurate', () => {
+  const g = gradeBar(snares, onBeat, BPM);
+  assert.ok(g.passed && g.complete);
+  assert.ok(g.results.every((r) => r.grade === 'good' && r.accurate));
+});
+
+test('a missed stroke fails the bar', () => {
+  const g = gradeBar(snares, onBeat.slice(0, 3), BPM);
+  assert.equal(g.passed, false);
+  assert.deepEqual(g.results.map((r) => r.grade), ['good', 'good', 'good', 'miss']);
+});
+
+test('hitting late is accurate within the tolerance and inaccurate beyond it, but still a hit', () => {
+  const within = gradeBar(snares, onBeat.map((h) => ({ ...h, time: h.time + 45 })), BPM);
+  assert.ok(within.results.every((r) => r.accurate));
+  const beyond = gradeBar(snares, onBeat.map((h) => ({ ...h, time: h.time + 70 })), BPM);
+  assert.ok(beyond.passed, 'a late hit is not a missed one');
+  assert.ok(beyond.results.every((r) => r.grade === 'off' && !r.accurate && r.offset === 70));
+});
+
+test('the tolerance is a setting', () => {
+  const late = onBeat.map((h) => ({ ...h, time: h.time + 35 }));
+  assert.ok(gradeBar(snares, late, BPM, { ...DEFAULT_GRADE, toleranceMs: 20 }).results.every((r) => !r.accurate));
+});
+
+test('a hit further out than the window is a miss', () => {
+  const g = gradeBar(snares, onBeat.map((h) => ({ ...h, time: h.time + 200 })), BPM);
+  assert.equal(g.passed, false);
+});
+
+test('a hit after the bar has ended does not count for the last stroke', () => {
+  const lateEnd = gradeBar(bar(note(45, 'kick')), [hit(tickToMs(45, 200) + 80, 'kick')], 200);
+  assert.equal(lateEnd.passed, false, 'the bar is already over');
+  assert.equal(gradeBar(bar(note(45, 'kick')), [hit(tickToMs(45, 200) + 20, 'kick')], 200).passed, true);
+  assert.ok(barMs(200) > tickToMs(45, 200));
+});
+
+test('a hit on the wrong pad is a miss, counted once', () => {
+  const g = gradeBar(bar(note(0, 'snare')), [hit(5, 'tom1')], BPM);
+  assert.equal(g.results[0]!.grade, 'wrong');
+  assert.equal(g.passed, false);
+});
+
+test('ghost notes and accents are judged on velocity', () => {
+  const b = bar(note(0, 'snare', 'ghost'), note(12, 'snare', 'accent'));
+  const right = gradeBar(b, [hit(0, 'snare', 30), hit(600, 'snare', 110)], BPM);
+  assert.ok(right.results.every((r) => r.accurate));
+  const flat = gradeBar(b, [hit(0, 'snare', 80), hit(600, 'snare', 80)], BPM);
+  assert.ok(flat.passed, 'wrong loudness is still a hit');
+  assert.ok(flat.results.every((r) => !r.accurate && r.dynamicOk === false));
+});
+
+test('a flam needs its grace note', () => {
+  const b = bar(note(12, 'snare', 'normal', ['flam'], 1));
+  const both = gradeBar(b, [hit(565, 'snare', 60), hit(600, 'snare')], BPM);
+  assert.ok(both.passed);
+  assert.equal(both.results.length, 2);
+  assert.equal(gradeBar(b, [hit(600, 'snare')], BPM).passed, false, 'the grace note is missing');
+  // A drag has two.
+  const drag = bar(note(12, 'snare', 'normal', ['flam'], 2));
+  assert.equal(gradeBar(drag, [hit(530, 'snare'), hit(565, 'snare'), hit(600, 'snare')], BPM).passed, true);
+});
+
+test('open and closed hi-hat can be judged as one pad', () => {
+  const b = bar(note(0, 'openhat'));
+  assert.equal(gradeBar(b, [hit(0, 'hihat')], BPM).passed, false);
+  assert.equal(gradeBar(b, [hit(0, 'hihat')], BPM, { ...DEFAULT_GRADE, mergeHats: true }).passed, true);
+});
+
+test('live grading leaves strokes that can still be played pending', () => {
+  const g = gradeBar(snares, [hit(0, 'snare')], BPM, DEFAULT_GRADE, 800);
+  assert.deepEqual(g.results.map((r) => r.grade), ['good', 'miss', 'pending', 'pending']);
+  assert.equal(g.complete, false);
+});
+
+test('hits are matched in order even when every one drags', () => {
+  const lo = [60, 60];
+  assert.deepEqual(align([0, 100], [60, 160], lo, lo), [0, 1]);
+  assert.deepEqual(align([0, 100, 200], [102], [60, 60, 60], [60, 60, 60]), [-1, 0, -1]);
+});
+
+test('tallies count strokes per element, with the early/late offsets', () => {
+  const b = bar(note(0, 'kick', 'normal', ['kick13']), note(12, 'snare', 'normal', ['snare24', 'accent']));
+  const g = gradeBar(b, [hit(30, 'kick'), hit(600, 'snare')], BPM);
+  const t = tally(g.results);
+  assert.deepEqual(t['kick13'], { n: 1, ok: 1, off: 30, m: 1 });
+  assert.deepEqual(Object.keys(t).sort(), ['accent', 'kick13', 'snare24']);
+});
+
+const unit = (n: number): Bar[] => Array.from({ length: n }, () => bar(note(0, 'kick')));
+
+test('a lesson plays straight through, marking bars with mistakes', () => {
+  const flow = new LessonFlow([unit(1), unit(1), unit(1)]);
+  const played: number[] = [];
+  for (const passed of [true, false, true]) {
+    played.push(flow.pointer);
+    flow.complete(passed);
+  }
+  assert.deepEqual(played, [0, 1, 2], 'no bar is played twice');
+  assert.deepEqual(flow.status, ['pass', 'fail', 'pass']);
+  assert.equal(flow.failedAttempts, 1);
+  assert.ok(flow.finished);
+});
+
+test('a fill and the bar that resolves it are played in order like any other bars', () => {
+  const flow = new LessonFlow([unit(1), unit(2)]);
+  assert.equal(flow.bars.length, 3);
+  flow.complete(true);
+  flow.complete(false);
+  assert.equal(flow.pointer, 2, 'a mistake in the fill does not send you back');
+  flow.complete(true);
+  assert.ok(flow.finished);
+  assert.equal(flow.totalAttempts, 3);
+});
+
+test('calibration takes the median and rejects too few taps', () => {
+  const times = Array.from({ length: 20 }, (_, i) => i * 600 + 40 + (i % 3) - 1);
+  times[7] = 7 * 600 + 200;
+  assert.equal(calibrate(times, 600, 20)?.latencyMs, 40);
+  assert.equal(calibrate(times.slice(0, 5), 600, 20), null);
+});
+
+test('only real note-ons are read from MIDI', () => {
+  assert.deepEqual(parseNoteOn([0x99, 38, 90]), { note: 38, velocity: 90 });
+  assert.equal(parseNoteOn([0x89, 38, 90]), null);
+  assert.equal(parseNoteOn([0x99, 38, 0]), null);
+  assert.equal(parseNoteOn([0xb9, 4, 90]), null);
+});

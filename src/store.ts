@@ -1,0 +1,165 @@
+import { useEffect, useState } from 'preact/hooks';
+import { defaultNoteMap, type NoteMap } from './core/midimap.ts';
+import type { Instrument } from './core/music.ts';
+import { addPlayTime, newProgress, type Progress } from './core/progress.ts';
+
+export interface Settings {
+  midiInput: string;
+  latencyMs: number;
+  /** One-time timing check: not done, done, or skipped. */
+  calibration: 'none' | 'done' | 'skipped';
+  lessonBars: 8 | 12 | 16;
+  preferMusical: boolean;
+  /** How many lessons at 80% an element needs to count as mastered. */
+  lessonsToMaster: number;
+  /** A stroke this close to the click counts as accurate. */
+  toleranceMs: number;
+  dailyGoalMinutes: number;
+  /** Pads that work as buttons between lessons. */
+  padRetry: Instrument;
+  padNext: Instrument;
+  padListen: Instrument;
+  clickVolume: number;
+  drumVolume: number;
+  /** Play a synth sound for MIDI hits. Leave off if the module makes its own. */
+  monitorMidi: boolean;
+  mergeHats: boolean;
+  ghostMax: number;
+  accentMin: number;
+  minVelocity: number;
+  debounceMs: number;
+  /** Follow the system, or force light or dark. */
+  theme: 'system' | 'light' | 'dark';
+  /** A language code, or 'auto' to follow the browser. */
+  language: string;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  midiInput: '',
+  latencyMs: 0,
+  calibration: 'none',
+  lessonBars: 8,
+  preferMusical: true,
+  lessonsToMaster: 3,
+  toleranceMs: 50,
+  dailyGoalMinutes: 10,
+  padRetry: 'snare',
+  padNext: 'kick',
+  padListen: 'tom1',
+  clickVolume: 0.8,
+  drumVolume: 0.7,
+  monitorMidi: false,
+  mergeHats: false,
+  ghostMax: 60,
+  accentMin: 95,
+  minVelocity: 5,
+  debounceMs: 15,
+  theme: 'system',
+  language: 'auto',
+};
+
+export interface State {
+  version: 2;
+  settings: Settings;
+  noteMap: NoteMap;
+  progress: Progress;
+}
+
+const KEY = 'touch-drummer';
+
+export const initialState = (): State => ({
+  version: 2,
+  settings: { ...DEFAULT_SETTINGS },
+  noteMap: defaultNoteMap(),
+  progress: newProgress(),
+});
+
+/** Accept saved or imported data, filling in anything missing. Throws if it isn't ours. */
+export function reviveState(data: unknown): State {
+  const d = data as { version?: number; settings?: Partial<Settings> & { calibrated?: boolean }; noteMap?: NoteMap; progress?: Partial<Progress> } | null;
+  if (!d || typeof d !== 'object' || (d.version !== 1 && d.version !== 2)) throw new Error('Not a touch-drummer save file');
+  const base = initialState();
+  if (d.version === 1) {
+    // The first version graded differently, so only the kit setup carries over.
+    const old = d.settings ?? {};
+    return {
+      ...base,
+      settings: {
+        ...base.settings,
+        midiInput: old.midiInput ?? '',
+        latencyMs: old.latencyMs ?? 0,
+        calibration: old.calibrated ? 'done' : 'none',
+      },
+      noteMap: d.noteMap ?? base.noteMap,
+    };
+  }
+  const progress = { ...base.progress, ...d.progress };
+  if (!Array.isArray(progress.history) || typeof progress.elements !== 'object') throw new Error('Damaged progress data');
+  return { version: 2, settings: { ...base.settings, ...d.settings }, noteMap: d.noteMap ?? base.noteMap, progress };
+}
+
+function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return reviveState(JSON.parse(raw));
+  } catch (error) {
+    console.warn('Could not load saved data, starting fresh.', error);
+    // Keep the unreadable save so it isn't silently destroyed by the next write.
+    const raw = localStorage.getItem(KEY);
+    if (raw) localStorage.setItem(`${KEY}-unreadable`, raw);
+  }
+  return initialState();
+}
+
+let state = load();
+const listeners = new Set<() => void>();
+
+// Pick up changes saved by another tab, so this one doesn't overwrite them.
+globalThis.addEventListener?.('storage', (e: StorageEvent) => {
+  if (e.key !== KEY) return;
+  state = load();
+  for (const fn of [...listeners]) fn();
+});
+
+export const store = {
+  get: () => state,
+  set(next: Partial<State>) {
+    state = { ...state, ...next };
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (error) {
+      console.warn('Could not save progress.', error);
+    }
+    for (const fn of [...listeners]) fn();
+  },
+  settings(patch: Partial<Settings>) {
+    store.set({ settings: { ...state.settings, ...patch } });
+  },
+  progress(update: (p: Progress) => Progress) {
+    store.set({ progress: update(state.progress) });
+  },
+  subscribe(fn: () => void) {
+    listeners.add(fn);
+    return () => void listeners.delete(fn);
+  },
+};
+
+/** Count playing time towards today's goal. */
+export function recordPracticeTime(seconds: number) {
+  if (seconds <= 0) return;
+  store.progress((p) => addPlayTime(p, seconds));
+  // Ask the browser not to evict the save when it is short of space.
+  void navigator.storage?.persist?.();
+}
+
+export function useStore(): State {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const update = () => setTick((t) => t + 1);
+    const off = store.subscribe(update);
+    // The store may have changed between render and subscribe.
+    update();
+    return off;
+  }, []);
+  return store.get();
+}

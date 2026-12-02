@@ -1,0 +1,80 @@
+# touch-drummer
+
+Adaptive drum practice for MIDI e-kits, in the browser. A click at the tempo you set, a count-in bar,
+and every stroke graded against the click. Skills unlock one by one as you master them.
+
+## Run it
+
+```sh
+npm install
+npm run dev        # then open the printed http://localhost:5173 address
+```
+
+Use **Chrome, Edge or Firefox** on a computer (Safari and iOS browsers have no Web MIDI). Plug the kit in by
+USB and allow MIDI access. The first time, a 20-click timing check measures the delay of your setup; you can
+skip it. With no kit connected, the keyboard plays the drums and the note bar shows the keys.
+
+## How it works
+
+- **Lessons** are 8 bars by default (8, 12 or 16 in Settings). Each lesson starts with a count-in bar.
+- **A lesson plays straight through.** A bar with a missed note is marked and the lesson carries on;
+  replay the lesson to try again.
+- **Accuracy** is the share of strokes within the timing tolerance of the click (±50 ms by default).
+  Ghost notes and accents also have to be at the right strength.
+- **You set the tempo.** Nothing changes it. Everyone starts with closed hi-hat, kick and snare.
+- **Unlocking:** a skill is mastered at 80% accuracy over the last 3 lessons (a setting) at the current
+  tempo. When everything open is mastered, the next skill opens. Raising the tempo closes the later ones
+  again until they are earned there; stats are kept per skill and per tempo.
+- **Skill tiles:** hover a skill on the practice page for its accuracy, a chart of recent lessons and what is
+  left to master it. Locked skills can be opened by hand from there or from the Stats page.
+- **Bars:** *prefer musical bars* (on by default) uses hand-written grooves first and generates bars only to
+  fill gaps and aim at weak skills. Generated bars follow limb rules so they can be played.
+- **Daily goal:** every second played today adds up toward a goal you set (10 minutes by default).
+
+The 21 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
+crash on 1 · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16th runs · toms · fills resolving to
+crash · open hi-hat · ride/bell · ghost notes · accents · hi-hat foot · double kick · triplets/shuffle ·
+flams/drags · linear · double bass.
+
+## Controls
+
+The drums are the controls. Between lessons: **snare** replays the lesson, **kick** starts the next one and
+**high tom** lets you listen to it first (all three can be changed in Settings). On the keyboard (no kit) the
+keys of those pads do the same: F, Space and E. Enter also starts a lesson and Esc stops one.
+
+The note bar under the lesson is the drum notation key: each piece of the kit at its place on a five-line
+staff, lighting up when you hit it.
+
+The buttons under the logo switch between light and dark mode, enter fullscreen and change the language.
+The app is in English, Chinese, Hindi, Spanish, Arabic, French, Bengali, Portuguese, Russian, Urdu, German
+and Serbian; it starts in your browser's language when it has it. Corrections from native speakers are
+welcome: each language is one file in `src/i18n`.
+
+To look around with some progress already made, import `demo-data.json` under Settings → Your data. It
+replaces your own progress, so export that first.
+
+## Limits
+
+- MIDI cannot tell the ride bow from its bell, a second bass pedal from the first, or which hand struck a pad,
+  so ride/bell and double bass are played on the same pads as ride and kick.
+- Open versus closed hi-hat relies on the module sending different notes. If yours doesn't, turn on "same
+  pad" under Advanced.
+- A flam or drag is graded as extra strokes about 35 ms apart, so keep the double-trigger filter low
+  (default 15 ms).
+- Everything is in 4/4. Progress lives in this browser's local storage; export it from Settings to back it up.
+
+## Development
+
+```sh
+npm test           # unit tests: bar tagging, generation, grading, lesson flow and unlock rules
+npm run build      # type check and production build into dist/
+npm run e2e        # drives the built app in Google Chrome with a simulated kit (about 5 minutes)
+```
+
+`src/core` is plain TypeScript with no browser dependencies. `src/audio` holds the synth and the lesson
+runner (click, clock and per-bar grading), `src/input` MIDI and keyboard, `src/ui` the Preact interface and
+`src/i18n` the translations.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

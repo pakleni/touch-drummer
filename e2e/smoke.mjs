@@ -1,0 +1,341 @@
+// Drives the built app in Chrome with a simulated MIDI kit.
+// Needs Google Chrome installed. Run `npm run build` first.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+
+const SHOTS = new URL('./shots/', import.meta.url).pathname;
+mkdirSync(SHOTS, { recursive: true });
+
+const server = await preview({ preview: { port: 4317, strictPort: false }, logLevel: 'silent' });
+const url = server.resolvedUrls.local[0];
+const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
+
+/** Stands in for the hardware, and notes when the count-in starts on the audio clock. */
+function fakeKit() {
+  const input = { id: 'kit-1', name: 'Test Kit', state: 'connected', onmidimessage: null };
+  navigator.requestMIDIAccess = async () => ({ inputs: new Map([[input.id, input]]), onstatechange: null });
+  const start = AudioScheduledSourceNode.prototype.start;
+  AudioScheduledSourceNode.prototype.start = function (when, ...rest) {
+    if (window.__waiting && this instanceof OscillatorNode) {
+      window.__waiting = false;
+      window.__first = { when, ctx: this.context };
+    }
+    return start.call(this, when, ...rest);
+  };
+  window.__send = (note, velocity, timeStamp) => input.onmidimessage?.({ data: [0x99, note, velocity], timeStamp });
+}
+const noKit = () => {
+  navigator.requestMIDIAccess = async () => ({ inputs: new Map(), onstatechange: null });
+};
+
+const PAD = { kick: 36, snare: 38, hihat: 42, openhat: 46, pedal: 44, tom1: 48, tom2: 45, floor: 43, crash: 49, ride: 51 };
+const errors = [];
+const step = (name) => console.log(`✓ ${name}`);
+const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('touch-drummer')));
+
+async function newPage(options = {}, init = fakeKit) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options });
+  await context.addInitScript(init);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errors.push(m.text()));
+  page.on('dialog', (d) => d.accept());
+  return page;
+}
+
+const hitPad = (page, name) => page.evaluate(([n, note]) => window.__send(note, 90, performance.now()), [name, PAD[name]]);
+const readPlan = (page) =>
+  page.locator('[data-testid="plan"] li').evaluateAll((items) =>
+    items.map((li) => [...li.querySelectorAll('span')].map((s) => ({ tick: +s.dataset.tick, inst: s.dataset.inst, dyn: s.dataset.dyn, grace: +s.dataset.grace }))),
+  );
+const setTempo = async (page, bpm) => {
+  const input = page.getByLabel('Tempo in beats per minute');
+  await input.fill(String(bpm));
+  await input.press('Enter');
+  await page.waitForFunction((v) => JSON.parse(localStorage.getItem('touch-drummer')).progress.tempo === v, bpm);
+  assert.equal(await page.getByLabel('Tempo in beats per minute').inputValue(), String(bpm));
+};
+
+/**
+ * Start a lesson with `start()`, then play it back by following the plan. `slots` lists which bar
+ * is played in each bar-long slot (so a repeated bar appears twice), `skip` drops notes to make
+ * mistakes, and `late` is how far behind the click the "kit" is.
+ */
+async function play(page, { start, bpm, slots, skip = {}, late = 0, shot }) {
+  await page.evaluate(() => (window.__waiting = true));
+  await start();
+  await page.waitForFunction(() => window.__first && !window.__waiting);
+  const plan = await readPlan(page);
+  const order = slots ? slots(plan.length) : plan.map((_, i) => i);
+  const countIn = 4 * (60000 / bpm);
+  // Read the output clock a little into the count-in, once the audio device has settled.
+  await page.waitForTimeout(Math.min(1100, countIn - 450));
+  await page.evaluate(
+    ({ plan, order, skip, late, bpm, PAD }) => {
+      const { when, ctx } = window.__first;
+      const stamp = ctx.getOutputTimestamp();
+      const beat = 60000 / bpm;
+      const origin = stamp.performanceTime + (when - stamp.contextTime) * 1000 + 4 * beat;
+      order.forEach((bar, slot) => {
+        for (const n of plan[bar]) {
+          if ((skip[slot] ?? []).includes(`${n.tick}:${n.inst}`)) continue;
+          const velocity = n.dyn === 'ghost' ? 30 : n.dyn === 'accent' ? 115 : 80;
+          const times = [];
+          for (let g = n.grace; g >= 1; g--) times.push(-35 * g);
+          times.push(0);
+          for (const offset of times) {
+            const due = origin + slot * 4 * beat + (n.tick / 12) * beat + offset + late;
+            setTimeout(() => window.__send(PAD[n.inst], velocity, due), Math.max(0, due - performance.now()));
+          }
+        }
+      });
+      window.__first = null;
+    },
+    { plan, order, skip, late, bpm, PAD },
+  );
+  if (shot) {
+    await page.waitForTimeout(countIn + 2.4 * 4 * (60000 / bpm));
+    await page.screenshot({ path: SHOTS + shot });
+  }
+  await page.getByTestId('results').waitFor({ timeout: 120_000 });
+  const text = (id) => page.getByTestId(id).textContent();
+  return { plan, accuracy: parseInt(await text('accuracy')), mistakes: Number(await text('mistakes')) };
+}
+
+try {
+  // ---- First visit with a kit: one-time timing check, then practice -------------------------
+  const page = await newPage();
+  await page.goto(url);
+  await page.getByRole('heading', { name: 'One quick timing check' }).waitFor();
+  await page.screenshot({ path: SHOTS + '01-timing-check.png', fullPage: true });
+  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByTestId('staff').locator('svg').first().waitFor();
+  await page.waitForTimeout(600);
+  assert.equal((await saved(page)).settings.calibration, 'skipped');
+  await page.screenshot({ path: SHOTS + '02-ready.png', fullPage: true });
+  assert.deepEqual([...new Set((await readPlan(page)).flat().map((n) => n.inst))].sort(), ['hihat', 'kick', 'snare']);
+  step('first visit: timing check can be skipped, and the first lesson uses only hi-hat, kick and snare');
+
+  await setTempo(page, 150);
+  assert.equal((await saved(page)).progress.tempo, 150);
+
+  // ---- Lesson 1: start with the kick pad, play it cleanly ---------------------------------
+  const one = await play(page, { start: () => hitPad(page, 'kick'), bpm: 150, shot: '03-playing.png' });
+  assert.equal(one.plan.length, 8);
+  assert.equal(one.accuracy, 100);
+  assert.equal(one.mistakes, 0);
+  await page.screenshot({ path: SHOTS + '04-results.png', fullPage: true });
+  const afterOne = await saved(page);
+  assert.equal(afterOne.progress.history.length, 1);
+  assert.equal(afterOne.progress.tempo, 150, 'the tempo is only ever set by the player');
+  step(`lesson 1 played from a kick hit: 8 bars, ${one.accuracy}% accurate`);
+
+  // ---- Lesson 2: kick = next lesson; a missed note marks the bar and the lesson goes on ----
+  await page.waitForTimeout(1700);
+  const planBefore = JSON.stringify(one.plan);
+  const two = await play(page, {
+    start: () => hitPad(page, 'kick'),
+    bpm: 150,
+    skip: { 2: ['24:kick'] },
+  });
+  assert.equal(two.mistakes, 1, 'one bar had a mistake');
+  assert.equal(two.plan.length, 8, 'no bar was added or repeated');
+  assert.ok(two.accuracy < 100 && two.accuracy > 90, `accuracy ${two.accuracy}`);
+  assert.notEqual(JSON.stringify(two.plan), planBefore, 'next lesson is a new lesson');
+  step(`kick = next lesson; a missed note marked the bar and the lesson carried on (${two.accuracy}% accurate)`);
+
+  // ---- Lesson 3: snare = replay the same lesson; the third good lesson unlocks something ----
+  await page.waitForTimeout(1700);
+  const three = await play(page, { start: () => hitPad(page, 'snare'), bpm: 150 });
+  assert.equal(JSON.stringify(three.plan), JSON.stringify(two.plan), 'replay plays the same bars');
+  assert.equal(three.mistakes, 0);
+  await page.getByText('Unlocked:', { exact: false }).waitFor();
+  assert.match(await page.locator('.news').textContent(), /Kick on the "&"/);
+  await page.screenshot({ path: SHOTS + '05-unlocked.png', fullPage: true });
+  step('snare = replay; three lessons at 80% unlocked the next element');
+
+  // ---- Listen: high tom plays the lesson without grading it -------------------------------
+  await page.waitForTimeout(1700);
+  const lessonsBefore = (await saved(page)).progress.history.length;
+  await hitPad(page, 'tom1');
+  await page.locator('body[data-playing]').waitFor();
+  await page.locator('body[data-playing]').waitFor({ state: 'detached', timeout: 60_000 });
+  assert.equal((await saved(page)).progress.history.length, lessonsBefore, 'listening is not recorded');
+  step('high tom = listen, and listening is not graded');
+
+  // ---- Stats: element map, manual lock, per-tempo accuracy --------------------------------
+  await page.getByRole('link', { name: 'Stats' }).click();
+  await page.getByRole('heading', { name: 'Skills at 150 BPM' }).waitFor();
+  const element = (name) => page.locator('.element', { hasText: name });
+  assert.match(await element('Kick on the "&"').textContent(), /Unlocked/);
+  assert.match(await element('Hi-hat 8ths').textContent(), /Mastered/);
+  assert.match(await element('Crash on 1').textContent(), /Locked/);
+  await element('Ride / bell').click();
+  assert.match(await element('Ride / bell').textContent(), /Unlocked · manual/);
+  await element('Ride / bell').click();
+  assert.match(await element('Ride / bell').textContent(), /Locked/);
+  await page.screenshot({ path: SHOTS + '06-stats.png', fullPage: true });
+  step('stats show the element map; elements can be unlocked by hand and are marked manual');
+
+  // ---- Raising the tempo locks elements again, and the old numbers stay -------------------
+  await page.getByRole('link', { name: 'Practice' }).click();
+  await setTempo(page, 160);
+  await page.getByRole('link', { name: 'Stats' }).click();
+  await page.getByRole('combobox', { name: 'Tempo' }).selectOption('160');
+  await page.getByRole('heading', { name: 'Skills at 160 BPM' }).waitFor();
+  assert.match(await element('Kick on the "&"').textContent(), /Locked/);
+  assert.match(await element('Hi-hat 8ths').textContent(), /Unlocked/);
+  await page.getByRole('combobox', { name: 'Tempo' }).selectOption('150');
+  assert.match(await element('Hi-hat 8ths').textContent(), /Mastered/);
+  assert.match(await page.locator('table').first().textContent(), /Hi-hat 8ths/);
+  step('raising the tempo re-locked elements at 160 while the stats at 150 were kept');
+
+  // ---- Enter starts a lesson; a mistake doesn't add bars -------------------------------
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.screenshot({ path: SHOTS + '07-settings.png', fullPage: true });
+  await page.getByRole('link', { name: 'Practice' }).click();
+  await setTempo(page, 150);
+  await page.getByTestId('staff').locator('svg').first().waitFor();
+  const enter = await play(page, {
+    start: async () => {
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press('Enter');
+    },
+    bpm: 150,
+    skip: { 1: [`0:hihat`] },
+  });
+  assert.equal(enter.mistakes, 1);
+  assert.match(await page.getByTestId('results').textContent(), /8\s*bars at 150 BPM/);
+  step('Enter started the lesson; a bar with a mistake was marked and the lesson stayed 8 bars');
+
+  // ---- Daily goal ----------------------------------------------------------------------
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const seconds = (await saved(page)).progress.daily.seconds;
+  // Four graded lessons of 8 bars at 150 BPM, 1.6 s a bar.
+  assert.ok(seconds >= 4 * 8 * 1.6, `only ${seconds} s counted`);
+  await page.getByRole('link', { name: 'Practice' }).click();
+  assert.ok((await page.locator('.daily .meter i').getAttribute('style')).includes('width'));
+  step(`daily goal counted ${Math.round(seconds)} s of playing`);
+
+  // ---- Timing check against a kit that is 40 ms behind ------------------------------------
+  const cal = await newPage();
+  await cal.goto(url);
+  await cal.getByRole('button', { name: 'Start the timing check' }).waitFor();
+  await cal.evaluate(() => (window.__waiting = true));
+  await cal.getByRole('button', { name: 'Start the timing check' }).click();
+  await cal.waitForFunction(() => window.__first && !window.__waiting);
+  await cal.waitForTimeout(1200);
+  await cal.evaluate(() => {
+    const { when, ctx } = window.__first;
+    const stamp = ctx.getOutputTimestamp();
+    const beat = 60000 / 90;
+    const origin = stamp.performanceTime + (when - stamp.contextTime) * 1000 + 4 * beat;
+    for (let i = 0; i < 20; i++) {
+      const due = origin + i * beat + 40;
+      setTimeout(() => window.__send(38, 80, due), due - performance.now());
+    }
+  });
+  const use = cal.getByRole('button', { name: /^Use -?\d+ ms$/ });
+  await use.waitFor({ timeout: 40_000 });
+  const measured = Number((await use.textContent()).match(/-?\d+/)[0]);
+  assert.ok(Math.abs(measured - 40) <= 10, `measured ${measured}`);
+  await use.click();
+  await cal.getByTestId('staff').locator('svg').first().waitFor();
+  assert.equal((await saved(cal)).settings.calibration, 'done');
+  step(`timing check measured ${measured} ms for a 40 ms delay, and then the lesson appears`);
+
+  const compensated = await play(cal, { start: () => hitPad(cal, 'kick'), bpm: (await saved(cal)).progress.tempo, late: measured });
+  assert.equal(compensated.accuracy, 100);
+  step('the measured delay is allowed for when grading');
+
+  // ---- No kit: the keyboard plays the drums -------------------------------------------------
+  const keys = await newPage({}, noKit);
+  await keys.goto(url);
+  await keys.getByTestId('staff').locator('svg').first().waitFor();
+  assert.equal(await keys.getByRole('heading', { name: 'One quick timing check' }).count(), 0, 'no timing check without a kit');
+  await keys.getByTestId('notebar').getByText('Space').first().waitFor();
+  await keys.keyboard.press('F');
+  await keys.waitForTimeout(40);
+  await keys.keyboard.press('Space');
+  await keys.locator('body[data-playing]').waitFor();
+  await keys.screenshot({ path: SHOTS + '08-keyboard-countin.png', fullPage: true });
+  await keys.keyboard.press('Escape');
+  await keys.locator('body[data-playing]').waitFor({ state: 'detached' });
+  await keys.screenshot({ path: SHOTS + '09-keyboard.png', fullPage: true });
+  step('without a kit the note bar shows the keys, and the keyboard starts and stops lessons');
+
+  // ---- Data saved by the first version still opens -----------------------------------------
+  const old = await newPage({}, () => {
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map(), onstatechange: null });
+    localStorage.setItem('touch-drummer', JSON.stringify({ version: 1, settings: { latencyMs: 55, calibrated: true }, noteMap: { 70: 'snare' }, progress: { history: [{ at: 1 }], skills: {} } }));
+  });
+  await old.goto(url);
+  await old.getByTestId('staff').locator('svg').first().waitFor();
+  assert.equal((await saved(old)).version === 1 || (await saved(old)).version === 2, true);
+  await old.getByRole('link', { name: 'Settings' }).click();
+  await old.getByText('✓ Corrected by').waitFor();
+  assert.match(await old.locator('main').textContent(), /55 ms/);
+  step('settings from the first version carry over; its progress is dropped');
+
+  // ---- Every kind of bar can be drawn -----------------------------------------------------
+  const all = await newPage({}, () => {
+    const input = { id: 'kit-1', name: 'Test Kit', state: 'connected', onmidimessage: null };
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([[input.id, input]]), onstatechange: null });
+    window.__send = (note, velocity, timeStamp) => input.onmidimessage?.({ data: [0x99, note, velocity], timeStamp });
+    const overrides = Object.fromEntries(['kick-and','crash1','snare-and','hat16','kick-ea','snare16','toms','fill','open','ride','ghost','accent','pedal','dkick','trip','flam','linear','dbass'].map((id) => [id, 'unlocked']));
+    localStorage.setItem('touch-drummer', JSON.stringify({
+      version: 2,
+      settings: { calibration: 'skipped', lessonBars: 16, preferMusical: true },
+      noteMap: { 36: 'kick', 38: 'snare', 48: 'tom1' },
+      progress: { tempo: 240, elements: {}, overrides, history: [], daily: { date: '', seconds: 0 } },
+    }));
+  });
+  await all.goto(url);
+  await all.getByTestId('staff').locator('svg').first().waitFor();
+  for (const [round, musical] of [[1, true], [2, false], [3, true]]) {
+    if (round > 1) {
+      await all.getByRole('link', { name: 'Settings' }).click();
+      const toggle = all.getByLabel('Prefer musical bars');
+      if ((await toggle.isChecked()) !== musical) await toggle.click();
+      await all.getByRole('link', { name: 'Practice' }).click();
+      await all.getByTestId('staff').locator('svg').first().waitFor();
+      await all.waitForTimeout(400);
+    }
+    const plan = await readPlan(all);
+    assert.equal(plan.length, 16);
+    await hitPad(all, 'tom1');
+    await all.locator('body[data-playing]').waitFor();
+    for (const t of [4500, 4500]) {
+      await all.waitForTimeout(t);
+      assert.equal(await all.getByTestId('staff').locator('.notice').count(), 0, 'the notation could not be drawn');
+      await all.screenshot({ path: SHOTS + `12-all-elements-${round}-${t === 4500 ? 'a' : 'b'}.png` });
+    }
+    await all.locator('body[data-playing]').waitFor({ state: 'detached', timeout: 60_000 });
+    const kinds = new Set(plan.flat().map((n) => `${n.inst}${n.grace ? '*' : ''}${n.dyn !== 'normal' ? n.dyn : ''}`));
+    step(`16-bar lesson with every element open (${musical ? 'musical' : 'generated'}) drew cleanly: ${[...kinds].join(' ')}`);
+  }
+
+  // ---- Dark theme and a narrow screen --------------------------------------------------------
+  const dark = await newPage({ colorScheme: 'dark', viewport: { width: 390, height: 800 } }, noKit);
+  await dark.goto(url);
+  await dark.getByTestId('staff').locator('svg').first().waitFor();
+  await dark.waitForTimeout(500);
+  await dark.screenshot({ path: SHOTS + '10-dark-narrow.png', fullPage: true });
+  assert.ok((await dark.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1, 'the page scrolls sideways on a phone');
+  assert.ok((await dark.getByTestId('staff').locator('svg').first().boundingBox()).width <= 390, 'the staff is wider than the screen');
+  await dark.setViewportSize({ width: 1280, height: 900 });
+  await dark.waitForTimeout(500);
+  await dark.screenshot({ path: SHOTS + '11-dark.png', fullPage: true });
+  step('dark theme renders');
+
+  assert.deepEqual(errors, [], 'browser console was not clean');
+  step('no console errors');
+} catch (error) {
+  console.log(errors.join('\n'));
+  throw error;
+} finally {
+  await browser.close();
+  await server.close();
+}
