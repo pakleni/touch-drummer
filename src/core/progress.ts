@@ -66,6 +66,8 @@ export interface ElementInfo {
   /** Accuracy over the latest lessons at this tempo, or null if there are none. */
   accuracy: number | null;
   lessons: number;
+  /** The tempo it was mastered at: this one, or a faster one. Null if not mastered. */
+  masteredAt: number | null;
 }
 
 export function accuracyOf(p: Progress, id: string, bpm: number, lessons: number): { accuracy: number | null; lessons: number; strokes: number } {
@@ -80,17 +82,24 @@ export function isMastered(p: Progress, id: string, bpm: number, lessons: number
   return a.lessons >= lessons && a.strokes >= MIN_STROKES && (a.accuracy ?? 0) >= MASTERY;
 }
 
+/** The slowest tempo at or above `bpm` where the element is mastered: mastering it faster counts slower too. */
+export function masteredAt(p: Progress, id: string, bpm: number, lessons: number): number | null {
+  const tempos = Object.keys(p.elements[id] ?? {}).map(Number).filter((t) => t >= bpm).sort((a, b) => a - b);
+  return tempos.find((t) => isMastered(p, id, t, lessons)) ?? null;
+}
+
 /**
  * Where every element stands at a tempo. The first three are always open. Each later one
- * opens when everything before it is mastered at this tempo, so raising the tempo closes
- * the later ones again until they are earned there. Nothing is forgotten.
+ * opens when everything before it is mastered at this tempo or a faster one, so raising the
+ * tempo closes the later ones again until they are earned there. Nothing is forgotten.
  */
 export function elementStates(p: Progress, bpm: number, lessons: number): ElementInfo[] {
   let earned = true;
   return ELEMENTS.map((e, i) => {
     const override = p.overrides[e.id];
     const natural = i < INITIAL_ELEMENTS || earned;
-    const mastered = isMastered(p, e.id, bpm, lessons);
+    const at = masteredAt(p, e.id, bpm, lessons);
+    const mastered = at !== null;
     const open = override === 'locked' ? false : override === 'unlocked' ? true : natural;
     // A hand-locked element is skipped, so it doesn't hold up the ones after it.
     if (!(mastered || override === 'locked')) earned = false;
@@ -102,6 +111,7 @@ export function elementStates(p: Progress, bpm: number, lessons: number): Elemen
       manual: override === 'locked' || (override === 'unlocked' && !natural),
       accuracy: a.accuracy,
       lessons: a.lessons,
+      masteredAt: at,
     };
   });
 }

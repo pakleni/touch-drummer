@@ -23,8 +23,9 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
   Ghost notes and accents also have to be at the right strength.
 - **You set the tempo.** Nothing changes it. Everyone starts with closed hi-hat, kick and snare.
 - **Unlocking:** a skill is mastered at 80% accuracy over the last 3 lessons (a setting) at the current
-  tempo. When everything open is mastered, the next skill opens. Raising the tempo closes the later ones
-  again until they are earned there; stats are kept per skill and per tempo.
+  tempo or a faster one. When everything open is mastered, the next skill opens. Raising the tempo closes
+  the later ones again until they are earned there; lowering it keeps them. Stats are kept per skill and
+  per tempo.
 - **Skill tiles:** hover a skill on the practice page for its accuracy, a chart of recent lessons and what is
   left to master it. Locked skills can be opened by hand from there or from the Stats page.
 - **Bars:** *prefer musical bars* (on by default) uses hand-written grooves first and generates bars only to

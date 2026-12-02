@@ -78,7 +78,7 @@ function SkillTile({ info, current, end }: { info: ElementInfo; current: boolean
         {info.state !== 'locked' && (
           <>
             <span class={`meter ${info.state === 'mastered' ? 'full' : ''}`}><i style={{ width: `${info.state === 'mastered' ? 100 : Math.round(((info.accuracy ?? 0) / MASTERY) * Math.min(1, lessons / needed) * 100)}%` }} /></span>
-            <p>{info.state === 'mastered' ? t('Mastered at {bpm} BPM.', { bpm: progress.tempo }) : t('To master: {left}.', { left })}</p>
+            <p>{info.state === 'mastered' ? t('Mastered at {bpm} BPM.', { bpm: info.masteredAt! }) : t('To master: {left}.', { left })}</p>
           </>
         )}
         {action && <button type="button" class={action.startsWith('Lock') ? '' : 'primary'} onClick={toggle}>{t(action)}</button>}

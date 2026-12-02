@@ -186,7 +186,7 @@ details.more[open] > summary { margin-bottom: 0.75rem; }
 .skill-card { position: absolute; top: 100%; inset-inline-start: -0.5rem; z-index: 5; width: 16.5rem; margin-top: 8px; padding: 0.75rem 0.85rem; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--lift); font-size: 0.88rem; display: none; flex-direction: column; gap: 0.45rem; }
 .skill-card::before { content: ''; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
 .skill-wrap.end .skill-card { inset-inline-start: auto; inset-inline-end: -0.5rem; }
-.skill-wrap:hover .skill-card, .skill-wrap:focus-within .skill-card { display: flex; }
+.skill-wrap:hover .skill-card, .skill-wrap:has(:focus-visible) .skill-card { display: flex; }
 .skill-card p { margin: 0; }
 .skill-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
 .skill-state { font-size: 0.75rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--t-new); color: var(--t-ink); white-space: nowrap; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t-ink) 10%, transparent); }
@@ -211,7 +211,7 @@ details.more[open] > summary { margin-bottom: 0.75rem; }
 .hover-wrap:hover, .hover-wrap:focus-visible { background: var(--sunken); box-shadow: 0 0 0 4px var(--sunken); }
 .hover-card { position: absolute; top: 100%; inset-inline-start: -0.5rem; z-index: 5; width: 17rem; margin-top: 8px; padding: 0.75rem 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--lift); font-size: 0.88rem; display: none; flex-direction: column; gap: 0.4rem; }
 .hover-card::before { content: ''; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
-.hover-wrap:hover .hover-card, .hover-wrap:focus-within .hover-card { display: flex; }
+.hover-wrap:hover .hover-card, .hover-wrap:focus-visible .hover-card { display: flex; }
 .skill-card .meter.full i { background: var(--t-mastered); }
 .skill-card button { align-self: start; padding: 0.3rem 0.9rem; border-radius: 999px; }
 .skill { position: relative; display: inline-grid; place-items: center; padding: 0; border: 0; font: inherit; cursor: default; width: 2.4rem; height: 2.6rem; border-radius: 6px; color: var(--t-ink); --tile: var(--t-new); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t-ink) 10%, transparent); }
