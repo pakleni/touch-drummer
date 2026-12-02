@@ -87,6 +87,10 @@ export function App() {
   // Read the store here so a change of language redraws every page.
   useStore();
   const page = useRoute();
+  const pageName = t(PAGES.find(([id]) => id === page)![1]);
+  useEffect(() => {
+    document.title = `touchdrummer: ${pageName}`;
+  }, [pageName]);
   const midi = useMidi();
   const kit = midi.inputs[0];
   return (
