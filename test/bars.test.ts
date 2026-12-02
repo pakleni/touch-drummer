@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { barElements, ELEMENTS, INITIAL_ELEMENTS, isPlayable, tagBar } from '../src/core/elements.ts';
+import { generateBar, generateFill, planLesson } from '../src/core/generator.ts';
+import { PHRASES } from '../src/core/library.ts';
+import { BAR, type Bar, type Phrase } from '../src/core/music.ts';
+import { spellBar } from '../src/core/notation.ts';
+import { makeRng } from '../src/core/rng.ts';
+
+const ALL = new Set(ELEMENTS.map((e) => e.id));
+/** Everything up to and including an element, with the starting trio always open. */
+const upTo = (id: string) =>
+  new Set(ELEMENTS.slice(0, Math.max(INITIAL_ELEMENTS, ELEMENTS.findIndex((e) => e.id === id) + 1)).map((e) => e.id));
+
+function check(bar: Bar, context: string) {
+  assert.ok(isPlayable(bar), `${context}: not playable`);
+  assert.ok(bar.notes.length > 0, `${context}: empty`);
+  for (const n of bar.notes) {
+    assert.ok(n.els.length > 0, `${context}: ${n.inst} at ${n.tick} has no element`);
+    assert.ok(n.tick >= 0 && n.tick < BAR, `${context}: tick ${n.tick} outside the bar`);
+  }
+  assert.doesNotThrow(() => spellBar(bar.notes, 0), `${context}: cannot be written as notation`);
+  const length = spellBar(bar.notes, 0).flatMap((g) => g.symbols).reduce((a, s) => a + s.length, 0);
+  assert.equal(length, BAR, `${context}: bar does not add up`);
+}
+
+test('every curated phrase is tagged, playable and can be notated', () => {
+  assert.ok(PHRASES.length >= 40);
+  for (const phrase of PHRASES) phrase.forEach((bar, i) => check(bar, `${bar.source}[${i}]`));
+});
+
+test('every element has curated bars, and the first stage needs only the first three', () => {
+  for (const e of ELEMENTS) {
+    const count = PHRASES.filter((p) => p.some((b) => barElements(b).has(e.id))).length;
+    assert.ok(count >= 1, `no curated bar for ${e.name}`);
+  }
+  const first = new Set(ELEMENTS.slice(0, INITIAL_ELEMENTS).map((e) => e.id));
+  const basic = PHRASES.filter((p) => p.every((b) => [...barElements(b)].every((x) => first.has(x))));
+  assert.ok(basic.length >= 3, `only ${basic.length} bars use just the starting elements`);
+});
+
+test('elements are tagged by what is played', () => {
+  const tags = (id: string) => [...new Set(PHRASES.find((p) => p[0]!.source === id)!.flatMap((b) => [...barElements(b)]))].sort();
+  assert.deepEqual(tags('basic-1'), ['hat8', 'kick13', 'snare24']);
+  assert.ok(tags('kick-and-1').includes('kick-and'));
+  assert.ok(tags('crash-1').includes('crash1'));
+  assert.ok(tags('hat16-1').includes('hat16') && !tags('hat16-1').includes('hat8'));
+  assert.ok(tags('ghost-1').includes('ghost'));
+  assert.ok(tags('shuffle-1').includes('trip'));
+  assert.ok(tags('flam-1').includes('flam'));
+  assert.ok(tags('linear-1').includes('linear'));
+  assert.ok(tags('dbass-1').includes('dbass'));
+  assert.ok(tags('dkick-1').includes('dkick'));
+  assert.ok(tags('fill-8').includes('fill'));
+  // The crash that resolves a fill belongs to the fill as well as to "crash on 1".
+  const resolve = PHRASES.find((p) => p[0]!.source === 'fill-8')![1]!;
+  assert.deepEqual(resolve.notes.find((n) => n.inst === 'crash')!.els.sort(), ['crash1', 'fill']);
+});
+
+test('fill phrases are a fill bar followed by a resolving bar', () => {
+  const fills = PHRASES.filter((p) => p.length === 2);
+  assert.ok(fills.length >= 6);
+  for (const [fill, resolve] of fills) {
+    assert.ok(fill!.fillFrom !== undefined);
+    assert.ok(resolve!.notes.some((n) => n.inst === 'crash' && n.tick === 0 && n.inst === 'crash'));
+    assert.ok(resolve!.notes.some((n) => n.inst === 'kick' && n.tick === 0));
+  }
+});
+
+test('generated bars only use unlocked elements and contain the target', () => {
+  for (const e of ELEMENTS) {
+    if (e.id === 'fill') continue;
+    const unlocked = upTo(e.id);
+    for (let seed = 0; seed < 60; seed++) {
+      const bar = generateBar(makeRng(seed), unlocked, e.id);
+      assert.ok(bar, `no bar for ${e.id} seed ${seed}`);
+      check(bar, `${e.id}/${seed}`);
+      assert.ok(barElements(bar).has(e.id), `${e.id} missing, seed ${seed}`);
+      for (const el of barElements(bar)) assert.ok(unlocked.has(el), `${el} not unlocked in ${e.id} bar`);
+    }
+  }
+});
+
+test('with only the starting elements, generated bars stay simple', () => {
+  const unlocked = upTo('snare24');
+  for (let seed = 0; seed < 100; seed++) {
+    const bar = generateBar(makeRng(seed), unlocked)!;
+    assert.ok(bar);
+    assert.ok(bar.notes.every((n) => ['hihat', 'kick', 'snare'].includes(n.inst)));
+  }
+});
+
+test('generated fills resolve onto a crash and respect what is unlocked', () => {
+  for (let seed = 0; seed < 80; seed++) {
+    const unlocked = seed % 2 ? ALL : upTo('fill');
+    const phrase = generateFill(makeRng(seed), unlocked)!;
+    assert.ok(phrase, `no fill for seed ${seed}`);
+    const [fill, resolve] = phrase as [Bar, Bar];
+    check(fill, `fill ${seed}`);
+    check(resolve, `resolve ${seed}`);
+    assert.ok(fill.fillFrom !== undefined);
+    assert.ok(resolve.notes.some((n) => n.inst === 'crash' && n.tick === 0));
+    for (const bar of phrase) for (const el of barElements(bar)) assert.ok(unlocked.has(el), `${el} used in fill ${seed}`);
+  }
+});
+
+function count(units: Phrase[]) {
+  return units.reduce((a, u) => a + u.length, 0);
+}
+
+test('lessons have exactly the requested number of bars', () => {
+  for (const bars of [8, 12, 16]) {
+    for (const preferMusical of [true, false]) {
+      for (let seed = 0; seed < 30; seed++) {
+        const weights = Object.fromEntries(ELEMENTS.map((e) => [e.id, 1]));
+        const plan = planLesson({ unlocked: [...ALL], weights, bars, preferMusical, seed });
+        assert.equal(count(plan.units), bars, `bars=${bars} musical=${preferMusical} seed=${seed}`);
+        for (const unit of plan.units) unit.forEach((bar) => check(bar, `lesson ${seed}`));
+      }
+    }
+  }
+});
+
+test('lessons only use unlocked elements and lean on the weak one', () => {
+  const unlocked = [...upTo('hat16')];
+  const weights = Object.fromEntries(unlocked.map((e) => [e, e === 'kick-and' ? 20 : 1]));
+  let withTarget = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const plan = planLesson({ unlocked, weights, bars: 8, preferMusical: seed % 2 === 0, seed });
+    const elements = new Set(plan.units.flatMap((u) => u.flatMap((b) => [...barElements(b)])));
+    for (const el of elements) assert.ok(unlocked.includes(el), `${el} leaked into a lesson`);
+    assert.equal(plan.focus, 'kick-and');
+    if (elements.has('kick-and')) withTarget++;
+  }
+  assert.ok(withTarget >= 55, `kick-and appeared in only ${withTarget} of 60 lessons`);
+});
+
+test('lessons are reproducible and survive every element being locked', () => {
+  const weights = { hat8: 1 };
+  const a = planLesson({ unlocked: ['hat8', 'kick13', 'snare24'], weights, bars: 8, preferMusical: true, seed: 5 });
+  assert.deepEqual(a, planLesson({ unlocked: ['hat8', 'kick13', 'snare24'], weights, bars: 8, preferMusical: true, seed: 5 }));
+  assert.equal(count(planLesson({ unlocked: [], weights: {}, bars: 8, preferMusical: true, seed: 1 }).units), 8);
+});
+
+test('tagging a copy of a bar gives the same answer', () => {
+  const bar = structuredClone(PHRASES.find((p) => p[0]!.source === 'ghost-1')![0]!);
+  const before = JSON.stringify(bar);
+  tagBar(bar);
+  assert.equal(JSON.stringify(bar), before);
+});

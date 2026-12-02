@@ -1,0 +1,118 @@
+import { useEffect, useState } from 'preact/hooks';
+import { type Key, LANGUAGES, lang, t } from '../i18n/index.ts';
+import { store, useStore } from '../store.ts';
+import { NavIcon } from './icons.tsx';
+import { Practice } from './Practice.tsx';
+import { Settings } from './Settings.tsx';
+import { Stats } from './Stats.tsx';
+import { useMidi } from './useMidi.ts';
+
+const PAGES = [
+  ['practice', 'Practice'],
+  ['stats', 'Stats'],
+  ['settings', 'Settings'],
+] as const;
+
+function useRoute() {
+  const read = () => {
+    const page = location.hash.slice(1);
+    return PAGES.some(([id]) => id === page) ? page : 'practice';
+  };
+  const [route, setRoute] = useState(read);
+  useEffect(() => {
+    const change = () => {
+      setRoute(read());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
+  return route;
+}
+
+function useFullscreen() {
+  const [on, setOn] = useState(() => !!document.fullscreenElement);
+  useEffect(() => {
+    const change = () => setOn(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', change);
+    return () => document.removeEventListener('fullscreenchange', change);
+  }, []);
+  const toggle = () => {
+    const done = on ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    done.catch((e: unknown) => console.warn('Fullscreen was refused.', e));
+  };
+  return { on, toggle, supported: document.fullscreenEnabled };
+}
+
+/** Light/dark and fullscreen, as small icon buttons under the device. */
+function Tools() {
+  const { settings } = useStore();
+  const full = useFullscreen();
+  const dark = settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const [, rerender] = useState(0);
+  useEffect(() => {
+    // While following the system, keep the icon right when the system flips.
+    const query = matchMedia('(prefers-color-scheme: dark)');
+    const change = () => rerender((n) => n + 1);
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+  const themeLabel = t(dark ? 'Switch to light mode' : 'Switch to dark mode');
+  const fullLabel = t(full.on ? 'Exit fullscreen' : 'Enter fullscreen');
+  const current = lang();
+  return (
+    <div class="tools">
+      <button type="button" class="tool" aria-label={themeLabel} title={themeLabel} onClick={() => store.settings({ theme: dark ? 'light' : 'dark' })}>
+        <NavIcon page={dark ? 'sun' : 'moon'} />
+      </button>
+      {full.supported && (
+        <button type="button" class="tool" aria-label={fullLabel} title={fullLabel} onClick={full.toggle}>
+          <NavIcon page={full.on ? 'shrink' : 'expand'} />
+        </button>
+      )}
+      <label class="tool lang" title={t('Language')}>
+        <NavIcon page="globe" />
+        <span aria-hidden="true">{current.toUpperCase()}</span>
+        <select aria-label={t('Language')} value={current} onChange={(e) => store.settings({ language: e.currentTarget.value })}>
+          {LANGUAGES.map((l) => (
+            <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+export function App() {
+  // Read the store here so a change of language redraws every page.
+  useStore();
+  const page = useRoute();
+  const midi = useMidi();
+  const kit = midi.inputs[0];
+  return (
+    <div class="shell">
+      <main>
+        {page === 'practice' && <Practice />}
+        {page === 'stats' && <Stats />}
+        {page === 'settings' && <Settings />}
+      </main>
+      <nav class="nav">
+        <a class="brand" href="#practice">touch<span>drummer</span></a>
+        <a class={`device ${kit ? 'on' : ''}`} href="#settings" data-testid="device" title={t(kit ? 'Drum kit connected' : 'No kit found: the keyboard plays the drums')}>
+          <i />
+          <span class="device-name">{kit ? kit.name : t('Keyboard')}</span>
+        </a>
+        <Tools />
+        <div class="links">
+          {PAGES.map(([id, name]) => (
+            <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}>
+              <NavIcon page={id} />
+              {t(name as Key)}
+            </a>
+          ))}
+        </div>
+        <a class="source" href="https://github.com/pakleni/touch-drummer" target="_blank" rel="noreferrer">{t('Source on GitHub')}</a>
+      </nav>
+    </div>
+  );
+}

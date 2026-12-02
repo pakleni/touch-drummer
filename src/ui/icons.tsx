@@ -1,0 +1,148 @@
+import type { JSX } from 'preact';
+
+type Glyph = 'hihat' | 'crash' | 'ride' | 'snare' | 'tom' | 'kick' | 'pedal' | 'fill' | 'linear' | 'dbass';
+
+const stand = <path d="M12 12v9M8.5 21h7" />;
+
+/** Small line drawings of the kit, 24 × 24, drawn in the current text colour. */
+const GLYPHS: Record<Glyph, JSX.Element> = {
+  hihat: (
+    <>
+      <ellipse cx="12" cy="6.5" rx="8.5" ry="1.8" />
+      <ellipse cx="12" cy="10" rx="8.5" ry="1.8" />
+      {stand}
+    </>
+  ),
+  crash: (
+    <>
+      <ellipse cx="12" cy="8" rx="9" ry="2.2" transform="rotate(-14 12 8)" />
+      {stand}
+    </>
+  ),
+  ride: (
+    <>
+      <ellipse cx="12" cy="9" rx="9.5" ry="2.3" />
+      <path d="M9.8 7.4a2.2 2.2 0 0 1 4.4 0" />
+      {stand}
+    </>
+  ),
+  snare: (
+    <>
+      <ellipse cx="12" cy="9" rx="8.5" ry="2.6" />
+      <path d="M3.5 9v6c0 1.45 3.8 2.6 8.5 2.6s8.5-1.15 8.5-2.6V9" />
+    </>
+  ),
+  tom: (
+    <>
+      <ellipse cx="12" cy="6" rx="7" ry="2.3" />
+      <path d="M5 6v10.5c0 1.3 3.1 2.3 7 2.3s7-1 7-2.3V6" />
+    </>
+  ),
+  kick: (
+    <>
+      <circle cx="12" cy="11" r="8" />
+      <circle cx="12" cy="11" r="3" />
+      <path d="M7 18.5 5.5 21.5M17 18.5l1.5 3" />
+    </>
+  ),
+  pedal: (
+    <>
+      <path d="M8 20.5h8L14.6 5h-5.2z" />
+      <circle cx="12" cy="17" r="1.3" fill="currentColor" />
+    </>
+  ),
+  fill: (
+    <>
+      <circle cx="5" cy="6" r="2.4" fill="currentColor" />
+      <circle cx="12" cy="11.5" r="2.4" fill="currentColor" />
+      <circle cx="19" cy="17" r="2.4" fill="currentColor" />
+    </>
+  ),
+  linear: (
+    <>
+      <circle cx="4.5" cy="8" r="2.2" fill="currentColor" />
+      <circle cx="9.5" cy="16" r="2.2" fill="currentColor" />
+      <circle cx="14.5" cy="8" r="2.2" fill="currentColor" />
+      <circle cx="19.5" cy="16" r="2.2" fill="currentColor" />
+    </>
+  ),
+  dbass: (
+    <>
+      <circle cx="7" cy="12" r="5.2" />
+      <circle cx="17" cy="12" r="5.2" />
+      <circle cx="7" cy="12" r="1.6" fill="currentColor" />
+      <circle cx="17" cy="12" r="1.6" fill="currentColor" />
+    </>
+  ),
+};
+
+/** Each element as a piece of the kit plus the notation mark that sets it apart. */
+const ELEMENT_ICONS: Record<string, { glyph: Glyph; mark?: string }> = {
+  hat8: { glyph: 'hihat', mark: '8' },
+  kick13: { glyph: 'kick', mark: '1 3' },
+  snare24: { glyph: 'snare', mark: '2 4' },
+  'kick-and': { glyph: 'kick', mark: '&' },
+  crash1: { glyph: 'crash', mark: '1' },
+  'snare-and': { glyph: 'snare', mark: '&' },
+  hat16: { glyph: 'hihat', mark: '16' },
+  'kick-ea': { glyph: 'kick', mark: 'e a' },
+  snare16: { glyph: 'snare', mark: '16' },
+  toms: { glyph: 'tom' },
+  fill: { glyph: 'fill' },
+  open: { glyph: 'hihat', mark: 'o' },
+  ride: { glyph: 'ride' },
+  ghost: { glyph: 'snare', mark: '( )' },
+  accent: { glyph: 'snare', mark: '>' },
+  pedal: { glyph: 'pedal' },
+  dkick: { glyph: 'kick', mark: '2' },
+  trip: { glyph: 'snare', mark: '3' },
+  flam: { glyph: 'snare', mark: '♪' },
+  linear: { glyph: 'linear' },
+  dbass: { glyph: 'dbass' },
+};
+
+export function ElementIcon({ id }: { id: string }) {
+  const icon = ELEMENT_ICONS[id] ?? { glyph: 'snare' };
+  return (
+    <span class="element-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        {GLYPHS[icon.glyph]}
+      </svg>
+      {icon.mark && <b>{icon.mark}</b>}
+    </span>
+  );
+}
+
+const NAV: Record<string, JSX.Element> = {
+  practice: (
+    <>
+      <ellipse cx="12" cy="8" rx="8" ry="2.6" />
+      <path d="M4 8v7c0 1.45 3.6 2.6 8 2.6s8-1.15 8-2.6V8M15.5 2.5 12 8M8.5 2.5 12 8" />
+    </>
+  ),
+  stats: <path d="M4 20h16M7 16v-4M12 16V7M17 16v-6" />,
+  settings: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+    </>
+  ),
+  moon: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />,
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5c-2.4-2.3-3.5-5.2-3.5-8.5s1.1-6.2 3.5-8.5z" />
+    </>
+  ),
+  expand: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  shrink: <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />,
+};
+
+export function NavIcon({ page }: { page: string }) {
+  return (
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      {NAV[page]}
+    </svg>
+  );
+}
