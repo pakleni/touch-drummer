@@ -3,7 +3,7 @@ import { audio } from '../audio/engine.ts';
 import { Runner, type RunnerState } from '../audio/runner.ts';
 import { type Plan, planLesson } from '../core/generator.ts';
 import { INSTRUMENT_NAMES, type Phrase } from '../core/music.ts';
-import { applyLesson, elementStates, elementWeights, focusOf, keepOpened, type LessonRecord, openElements } from '../core/progress.ts';
+import { applyLesson, elementStates, elementWeights, focusOf, keepOpened, type LessonRecord, MAX_BPM, openElements, streak } from '../core/progress.ts';
 import { randomSeed } from '../core/rng.ts';
 import { rich, t, tx } from '../i18n/index.ts';
 import { hits as padHits, keyFor } from '../input/input.ts';
@@ -20,7 +20,7 @@ const PAD_GUARD_MS = 1500;
 
 function makePlan(): Plan {
   const { progress, settings } = store.get();
-  const states = elementStates(progress, progress.tempo, settings.lessonsToMaster);
+  const states = elementStates(progress, progress.tempo, settings.toleranceMs);
   return planLesson({
     unlocked: openElements(states),
     weights: elementWeights(states),
@@ -55,12 +55,12 @@ export function Practice() {
     if (runner.current) return;
     planPlayed.current = false;
     setPlan(makePlan());
-  }, [progress.tempo, progress.overrides, settings.lessonBars, settings.preferMusical, settings.lessonsToMaster]);
+  }, [progress.tempo, progress.overrides, settings.lessonBars, settings.preferMusical, settings.toleranceMs]);
 
   const finish = (summary: NonNullable<Parameters<Runner['onDone']>[0]>) => {
     const bpm = summary.bpm;
-    const X = store.get().settings.lessonsToMaster;
-    const before = elementStates(store.get().progress, bpm, X);
+    const tol = store.get().settings.toleranceMs;
+    const before = elementStates(store.get().progress, bpm, tol);
     if (summary.hits > 0) {
       const record: LessonRecord = {
         at: Date.now(),
@@ -70,17 +70,20 @@ export function Practice() {
         failed: summary.failedAttempts,
         accuracy: summary.accuracy,
         seconds: summary.seconds,
-        elements: Object.fromEntries(Object.entries(summary.tallies).map(([id, t]) => [id, { n: t.n, ok: t.ok }])),
+        elements: Object.fromEntries(Object.entries(summary.tallies).map(([id, t]) => [id, { n: t.n, ok: t.ok, bars: t.bars, err: t.errBars }])),
       };
-      store.progress((p) => keepOpened(applyLesson(keepOpened(p, bpm, X), bpm, summary.tallies, record), bpm, X));
+      const timing = { offSum: summary.offSum, offCount: summary.offCount };
+      store.progress((p) => keepOpened(applyLesson(keepOpened(p, bpm, tol), bpm, summary.tallies, timing, record, tol), bpm, tol));
       recordPracticeTime(summary.seconds);
     }
-    const after = elementStates(store.get().progress, bpm, X);
+    const after = elementStates(store.get().progress, bpm, tol);
     const was = new Map(before.map((s) => [s.id, s.state]));
     setResult({
       summary,
       unlocked: after.filter((s) => s.state !== 'locked' && was.get(s.id) === 'locked').map((s) => s.id),
       mastered: after.filter((s) => s.state === 'mastered' && was.get(s.id) !== 'mastered').map((s) => s.id),
+      allMastered: summary.hits > 0 && after.every((s) => s.state === 'mastered'),
+      streak: summary.hits > 0 ? streak(store.get().progress) : 0,
     });
   };
 
@@ -207,6 +210,7 @@ export function Practice() {
             onRetry={replay}
             onNext={next}
             onListen={listen}
+            onFaster={() => store.progress((p) => ({ ...p, tempo: Math.min(MAX_BPM, p.tempo + 5) }))}
           />
         ) : (
           <>

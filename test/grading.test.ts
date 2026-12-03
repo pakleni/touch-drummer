@@ -126,8 +126,17 @@ test('tallies count strokes per element, with the early/late offsets', () => {
   const b = bar(note(0, 'kick', 'normal', ['kick13']), note(12, 'snare', 'normal', ['snare24', 'accent']));
   const g = gradeBar(b, [hit(30, 'kick'), hit(600, 'snare')], BPM);
   const t = tally(g.results);
-  assert.deepEqual(t['kick13'], { n: 1, ok: 1, off: 30, m: 1 });
+  assert.deepEqual(t['kick13'], { n: 1, ok: 1, off: 30, sq: 900, m: 1, bars: 1, errBars: 0 });
   assert.deepEqual(Object.keys(t).sort(), ['accent', 'kick13', 'snare24']);
+});
+
+test('a bar counts once per element, and as a mistake if any of its strokes was missed or at the wrong strength', () => {
+  const b = bar(note(0, 'kick', 'normal', ['kick13']), note(24, 'kick', 'normal', ['kick13']), note(12, 'snare', 'accent', ['snare24', 'accent']));
+  const t = tally(gradeBar(b, [hit(0, 'kick'), hit(600, 'snare', 60)], BPM).results);
+  assert.deepEqual([t['kick13']!.bars, t['kick13']!.errBars], [1, 1], 'one kick missed');
+  assert.deepEqual([t['accent']!.bars, t['accent']!.errBars], [1, 1], 'too soft for an accent');
+  tally(gradeBar(b, [hit(0, 'kick'), hit(1200, 'kick'), hit(600, 'snare', 120)], BPM).results, t);
+  assert.deepEqual([t['kick13']!.bars, t['kick13']!.errBars, t['kick13']!.n], [2, 1, 4]);
 });
 
 const unit = (n: number): Bar[] => Array.from({ length: n }, () => bar(note(0, 'kick')));

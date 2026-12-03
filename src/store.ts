@@ -10,9 +10,7 @@ export interface Settings {
   calibration: 'none' | 'done' | 'skipped';
   lessonBars: 8 | 12 | 16;
   preferMusical: boolean;
-  /** How many lessons at 80% an element needs to count as mastered. */
-  lessonsToMaster: number;
-  /** A stroke this close to the click counts as accurate. */
+  /** A stroke this close to the click counts as accurate. It also sets how hard mastery is. */
   toleranceMs: number;
   dailyGoalMinutes: number;
   /** Pads that work as buttons between lessons. */
@@ -42,7 +40,6 @@ export const DEFAULT_SETTINGS: Settings = {
   calibration: 'none',
   lessonBars: 8,
   preferMusical: true,
-  lessonsToMaster: 3,
   toleranceMs: 50,
   dailyGoalMinutes: 10,
   padRetry: 'snare',
@@ -62,7 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export interface State {
-  version: 2;
+  version: 3;
   settings: Settings;
   noteMap: NoteMap;
   progress: Progress;
@@ -71,7 +68,7 @@ export interface State {
 const KEY = 'touch-drummer';
 
 export const initialState = (): State => ({
-  version: 2,
+  version: 3,
   settings: { ...DEFAULT_SETTINGS },
   noteMap: defaultNoteMap(),
   progress: newProgress(),
@@ -79,8 +76,8 @@ export const initialState = (): State => ({
 
 /** Accept saved or imported data, filling in anything missing. Throws if it isn't ours. */
 export function reviveState(data: unknown): State {
-  const d = data as { version?: number; settings?: Partial<Settings> & { calibrated?: boolean }; noteMap?: NoteMap; progress?: Partial<Progress> } | null;
-  if (!d || typeof d !== 'object' || (d.version !== 1 && d.version !== 2)) throw new Error('Not a touch-drummer save file');
+  const d = data as { version?: number; settings?: Partial<Settings> & { calibrated?: boolean; lessonsToMaster?: number }; noteMap?: NoteMap; progress?: Partial<Progress> } | null;
+  if (!d || typeof d !== 'object' || ![1, 2, 3].includes(d.version!)) throw new Error('Not a touch-drummer save file');
   const base = initialState();
   if (d.version === 1) {
     // The first version graded differently, so only the kit setup carries over.
@@ -96,9 +93,13 @@ export function reviveState(data: unknown): State {
       noteMap: d.noteMap ?? base.noteMap,
     };
   }
+  const { lessonsToMaster: _, calibrated: __, ...settings } = d.settings ?? {};
   const progress = { ...base.progress, ...d.progress };
   if (!Array.isArray(progress.history) || typeof progress.elements !== 'object') throw new Error('Damaged progress data');
-  return { version: 2, settings: { ...base.settings, ...d.settings }, noteMap: d.noteMap ?? base.noteMap, progress };
+  // Version 2 measured skills by accuracy over the last few lessons. Those numbers don't carry over,
+  // so skills are measured afresh; everything else, opened skills included, is kept.
+  if (d.version === 2) progress.elements = {};
+  return { version: 3, settings: { ...base.settings, ...settings }, noteMap: d.noteMap ?? base.noteMap, progress };
 }
 
 function load(): State {

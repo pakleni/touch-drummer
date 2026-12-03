@@ -67,15 +67,8 @@ function Lessons() {
             ))}
           </select>
         </Field>
-        <Field label={t('Lessons to master a skill')}>
-          <select value={settings.lessonsToMaster} onChange={(e) => store.settings({ lessonsToMaster: Number(e.currentTarget.value) })}>
-            {[2, 3, 4, 5, 6].map((n) => (
-              <option key={n} value={n}>{tn('{n} lessons at 80%', n)}</option>
-            ))}
-          </select>
-        </Field>
-        <Slider label={t('Timing tolerance')} setting="toleranceMs" min={20} max={100} format={(v) => `±${v} ms`} help={t('How close to the click counts as accurate.')} />
       </div>
+      <Slider label={t('Timing tolerance')} setting="toleranceMs" min={20} max={100} format={(v) => `±${v} ms`} help={t('How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.')} />
       <Toggle
         label={t('Prefer musical bars')}
         help={t('Use hand-written grooves first, and generate bars only to fill gaps and target weak skills.')}

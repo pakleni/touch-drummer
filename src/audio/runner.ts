@@ -44,6 +44,9 @@ export interface LessonSummary {
   accuracy: number;
   /** Average early/late over all strokes, ms (positive is late), or null if nothing was hit. */
   meanOffset: number | null;
+  /** Sum and count of every stroke's offset, so each skill can be timed against the others. */
+  offSum: number;
+  offCount: number;
   tallies: Record<string, Tally>;
   seconds: number;
 }
@@ -297,6 +300,8 @@ export class Runner {
       accurate: this.accurate,
       accuracy: this.strokes ? this.accurate / this.strokes : 0,
       meanOffset: this.offCount ? this.offSum / this.offCount : null,
+      offSum: this.offSum,
+      offCount: this.offCount,
       tallies: this.tallies,
       seconds: ((this.slot + 1) * this.slotMs + COUNT_IN_BEATS * this.beatMs) / 1000,
     });

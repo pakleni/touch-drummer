@@ -9,7 +9,10 @@ export interface LessonResult {
   unlocked: string[];
   /** Elements that became mastered. */
   mastered: string[];
-  /** Elements that closed again, for instance after a hand-lock. */
+  /** Every skill is mastered at this tempo, so a faster one is worth a try. */
+  allMastered: boolean;
+  /** Lessons in a row without a bar with a mistake, this one included. */
+  streak: number;
 }
 
 interface Props {
@@ -19,12 +22,13 @@ interface Props {
   onRetry: () => void;
   onNext: () => void;
   onListen: () => void;
+  onFaster: () => void;
 }
 
 const name = (id: string) => tx(elementById(id)?.name ?? id);
 
-export function Results({ result, pads, onRetry, onNext, onListen }: Props) {
-  const { summary, unlocked, mastered } = result;
+export function Results({ result, pads, onRetry, onNext, onListen, onFaster }: Props) {
+  const { summary, unlocked, mastered, allMastered, streak } = result;
   if (summary.hits === 0) {
     return (
       <div class="results" data-testid="results">
@@ -60,8 +64,16 @@ export function Results({ result, pads, onRetry, onNext, onListen }: Props) {
         </ul>
       </div>
 
-      {(unlocked.length > 0 || mastered.length > 0) && (
+      {allMastered && (
+        <div class="offer">
+          <p>{t('Every skill is mastered at {bpm} BPM.', { bpm: summary.bpm })}</p>
+          <button type="button" class="primary" onClick={onFaster}>{t('Try {bpm} BPM', { bpm: summary.bpm + 5 })}</button>
+        </div>
+      )}
+
+      {(unlocked.length > 0 || mastered.length > 0 || streak >= 2) && (
         <ul class="news">
+          {streak >= 2 && <li class="news-streak" data-testid="streak-news">{tn('{n} lessons in a row without mistakes', streak)}</li>}
           {unlocked.map((id) => (
             <li key={`u${id}`} class="news-unlock"><strong>{t('Unlocked:')}</strong> {name(id)}</li>
           ))}
@@ -84,7 +96,7 @@ export function Results({ result, pads, onRetry, onNext, onListen }: Props) {
   );
 }
 
-function Buttons({ pads, onRetry, onNext, onListen }: Omit<Props, 'result'>) {
+function Buttons({ pads, onRetry, onNext, onListen }: Omit<Props, 'result' | 'onFaster'>) {
   return (
     <div class="actions">
       <button type="button" onClick={onRetry}>{t('Replay')} <kbd>{pads.retry}</kbd></button>

@@ -21,18 +21,32 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
   carries on; replay the lesson to try again. Extra hits show as red crosses. The hi-hat foot is only
   counted in bars that write it, so you can keep time with it.
 - **Accuracy** is the share of strokes within the timing tolerance of the click (±50 ms by default).
-  Ghost notes and accents also have to be at the right strength.
+  Ghost notes and accents also have to be at the right strength. It is the lesson's score.
 - **You set the tempo.** Nothing changes it. Everyone starts with closed hi-hat, kick and snare.
-- **Unlocking:** a skill is mastered at 80% accuracy over the last 3 lessons (a setting) at the current
-  tempo or a faster one. When everything open is mastered, the next skill opens, and it stays open even if
-  an earlier one slips. Raising the tempo closes the later ones again until they are earned there;
-  lowering it keeps them. Stats are kept per skill and per tempo.
-- **Focus:** every lesson is built around one skill: the weakest one that is open but not yet mastered.
-  A newly opened skill comes first; once it is mastered, an older one that has slipped below 80% takes
-  over. The focus is in the first bar and never missing from two bars in a row, so at least half the
-  lesson; the other bars lean on weak skills.
-- **Skill tiles:** hover a skill on the practice page for its accuracy, a chart of recent lessons and what is
-  left to master it. Locked skills can be opened by hand from there or from the Stats page.
+- **Mastery** is measured per skill and per tempo with three numbers:
+  - *timing*: how early or late the skill sits against the rest of the groove (so a setup delay cancels
+    out), under a quarter of the tolerance (12.5 ms at ±50);
+  - *steadiness*: how much its strokes scatter, under half the tolerance (25 ms);
+  - *mistakes*: the share of its bars with a missed stroke or a ghost note or accent at the wrong strength,
+    under 10%.
+
+  Each lesson moves the numbers a step toward what you played, a full step for a skill in four or more
+  bars and less for fewer, and a skill is judged only once it has been in 16 bars. A skill that is mastered
+  keeps it until a number goes 1.5 times over its limit, so one rough lesson doesn't undo it. The tolerance
+  setting is the one control for how hard this is. A steady player masters a focus skill in about four
+  lessons.
+- **Unlocking:** when every open skill is mastered, the next one opens, and it stays open even if an
+  earlier one slips. Mastering at a faster tempo counts at slower ones. Up to 10% faster, mastered skills
+  stay open and start from their old numbers at half weight; beyond that, the later skills close until
+  they are earned at the new tempo. When all 21 are mastered, the results offer +5 BPM.
+- **Focus:** every lesson is built around one skill: an open one that hasn't been in enough bars to judge
+  comes first, then the one furthest from mastery. The focus is in the first bar and never missing from two
+  bars in a row, so at least half the lesson; the other bars lean on weak skills, with mastered ones still
+  coming up now and then.
+- **Skill tiles:** hover a skill on the practice page for its timing, steadiness and mistakes, a chart of
+  recent lessons and what stands between it and mastery. Locked skills can be opened by hand from there or
+  from the Stats page.
+- **Streak:** lessons in a row without a bar with a mistake.
 - **Bars:** *prefer musical bars* (on by default) uses hand-written grooves first and generates bars only to
   fill gaps and aim at weak skills. Generated bars follow limb rules so they can be played.
 - **Daily goal:** every second played today adds up toward a goal you set (10 minutes by default).

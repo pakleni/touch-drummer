@@ -33,6 +33,12 @@ const noKit = () => {
 const PAD = { kick: 36, snare: 38, hihat: 42, openhat: 46, pedal: 44, tom1: 48, tom2: 45, floor: 43, crash: 49, ride: 51 };
 const errors = [];
 const step = (name) => console.log(`✓ ${name}`);
+/** Loading a save doesn't write it back; flipping the theme twice does. */
+const persist = async (page) => {
+  const toggle = page.locator('.tools button.tool').first();
+  await toggle.click();
+  await toggle.click();
+};
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('touch-drummer')));
 
 async function newPage(options = {}, init = fakeKit) {
@@ -147,15 +153,17 @@ try {
   assert.notEqual(JSON.stringify(two.plan), planBefore, 'next lesson is a new lesson');
   step(`kick = next lesson; a missed note marked the bar and the lesson carried on (${two.accuracy}% accurate)`);
 
-  // ---- Lesson 3: snare = replay the same lesson; the third good lesson unlocks something ----
+  // ---- Lesson 3: snare = replay the same lesson; by now the first skills have enough bars ----
   await page.waitForTimeout(1700);
   const three = await play(page, { start: () => hitPad(page, 'snare'), bpm: 150 });
   assert.equal(JSON.stringify(three.plan), JSON.stringify(two.plan), 'replay plays the same bars');
   assert.equal(three.mistakes, 0);
-  await page.getByText('Unlocked:', { exact: false }).waitFor();
-  assert.match(await page.locator('.news').textContent(), /Kick on the "&"/);
+  assert.equal(await page.getByTestId('streak').textContent(), '1', 'lesson 2 had a mistake, lesson 3 did not');
+  assert.equal(await page.getByTestId('streak-news').count(), 0, 'a streak of one is not news');
   await page.screenshot({ path: SHOTS + '05-unlocked.png', fullPage: true });
-  step('snare = replay; three lessons at 80% unlocked the next element');
+  const opened = await page.evaluate(() => JSON.parse(localStorage.getItem('touch-drummer')).progress.opened);
+  assert.equal(opened['kick-and'], 150, 'mastering the first three opened kick on the "&"');
+  step('snare = replay; once the first skills were mastered the next one opened');
 
   // ---- Listen: high tom plays the lesson without grading it -------------------------------
   await page.waitForTimeout(1700);
@@ -191,7 +199,7 @@ try {
   await page.getByRole('combobox', { name: 'Tempo' }).selectOption('150');
   assert.match(await element('Hi-hat 8ths').textContent(), /Mastered/);
   assert.match(await page.locator('table').first().textContent(), /Hi-hat 8ths/);
-  step('raising the tempo re-locked elements at 160 while the stats at 150 were kept');
+  step('at 160 BPM mastered skills stay open but are judged afresh, the rest lock again, and 150 is kept');
 
   // ---- Enter starts a lesson; a mistake doesn't add bars -------------------------------
   await page.getByRole('link', { name: 'Settings' }).click();
@@ -274,11 +282,39 @@ try {
   });
   await old.goto(url);
   await old.getByTestId('staff').locator('svg').first().waitFor();
-  assert.equal((await saved(old)).version === 1 || (await saved(old)).version === 2, true);
+  await persist(old);
+  assert.equal((await saved(old)).version, 3);
   await old.getByRole('link', { name: 'Settings' }).click();
   await old.getByText('✓ Corrected by').waitFor();
   assert.match(await old.locator('main').textContent(), /55 ms/);
   step('settings from the first version carry over; its progress is dropped');
+
+  // ---- Data saved by the second version keeps everything but the old skill measures --------
+  const v2 = await newPage({}, () => {
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map(), onstatechange: null });
+    const history = [{ at: 1, bpm: 80, bars: 8, attempts: 8, failed: 0, accuracy: 0.9, seconds: 30, elements: { hat8: { n: 30, ok: 27 } } }];
+    const elements = { hat8: { 80: { recent: [{ n: 30, ok: 27, off: 60, m: 30 }], n: 30, ok: 27 } } };
+    localStorage.setItem('touch-drummer', JSON.stringify({
+      version: 2,
+      settings: { latencyMs: 30, calibration: 'done', lessonsToMaster: 4, lessonBars: 12 },
+      noteMap: { 70: 'snare' },
+      progress: { tempo: 80, elements, overrides: { ride: 'unlocked' }, opened: { 'kick-and': 80 }, history, daily: { date: '', seconds: 0 } },
+    }));
+  });
+  await v2.goto(url);
+  await v2.getByTestId('staff').locator('svg').first().waitFor();
+  await persist(v2);
+  const migrated = await saved(v2);
+  assert.equal(migrated.version, 3);
+  assert.deepEqual(migrated.progress.elements, {}, 'skill measures start fresh');
+  assert.deepEqual(migrated.progress.opened, { 'kick-and': 80 });
+  assert.deepEqual(migrated.progress.overrides, { ride: 'unlocked' });
+  assert.equal(migrated.progress.history.length, 1);
+  assert.equal(migrated.settings.lessonBars, 12);
+  assert.equal(migrated.settings.latencyMs, 30);
+  assert.equal('lessonsToMaster' in migrated.settings, false);
+  assert.equal(migrated.noteMap[70], 'snare');
+  step('a second-version save keeps settings, history and opened skills, and measures skills afresh');
 
   // ---- Every kind of bar can be drawn -----------------------------------------------------
   const all = await newPage({}, () => {
