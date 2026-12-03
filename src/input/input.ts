@@ -127,6 +127,9 @@ export async function connectMidi() {
   }
 }
 
+/** Firefox only lists MIDI devices that were plugged in when it started. */
+export const isFirefox = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent);
+
 /** True when the keyboard stands in for a kit. */
 export const keyboardActive = (): boolean => midiState.inputs.length === 0;
 

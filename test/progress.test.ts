@@ -6,6 +6,7 @@ import {
   addPlayTime,
   applyLesson,
   elementStates,
+  keepOpened,
   elementWeights,
   type LessonRecord,
   newProgress,
@@ -148,4 +149,14 @@ test('the daily goal counts the seconds played today', () => {
   assert.equal(secondsToday(p, noon), 150);
   assert.equal(secondsToday(p, noon + 86_400_000), 0, 'a new day starts again');
   assert.equal(secondsToday(addPlayTime(p, 10, noon + 86_400_000), noon + 86_400_000), 10);
+});
+
+test('an earned element stays open when an earlier one slips', () => {
+  let p = keepOpened(master(newProgress(), 100, ids(3)), 100, X);
+  assert.equal(state(p, 100, 'kick-and').state, 'unlocked');
+  for (let i = 0; i < X; i++) p = keepOpened(lesson(p, 100, { snare24: 0.2 }), 100, X);
+  assert.equal(state(p, 100, 'snare24').state, 'unlocked', 'no longer mastered');
+  assert.equal(state(p, 100, 'kick-and').state, 'unlocked', 'but what it opened stays open');
+  assert.equal(state(p, 80, 'kick-and').state, 'unlocked', 'at slower tempos too');
+  assert.equal(state(p, 120, 'kick-and').state, 'locked', 'not at faster ones');
 });

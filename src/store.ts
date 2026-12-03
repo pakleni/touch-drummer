@@ -23,6 +23,8 @@ export interface Settings {
   drumVolume: number;
   /** Play a synth sound for MIDI hits. Leave off if the module makes its own. */
   monitorMidi: boolean;
+  /** Flash the notation on every click, for when it is hard to hear over the drums. */
+  visualClick: boolean;
   mergeHats: boolean;
   ghostMax: number;
   accentMin: number;
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clickVolume: 0.8,
   drumVolume: 0.7,
   monitorMidi: false,
+  visualClick: true,
   mergeHats: false,
   ghostMax: 60,
   accentMin: 95,

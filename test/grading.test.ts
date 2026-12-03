@@ -62,6 +62,28 @@ test('a hit on the wrong pad is a miss, counted once', () => {
   assert.equal(g.passed, false);
 });
 
+test('an extra hit fails the bar, and belongs to the bar it falls in', () => {
+  const g = gradeBar(snares, [...onBeat, hit(900, 'snare'), hit(1500, 'tom1')], BPM);
+  assert.equal(g.passed, false);
+  assert.deepEqual(g.extras.map((h) => h.time), [900, 1500]);
+  assert.ok(g.results.every((r) => r.grade === 'good'), 'the written strokes are still good');
+  const edges = gradeBar(snares, [...onBeat, hit(-30, 'tom1'), hit(2400, 'tom1')], BPM);
+  assert.deepEqual(edges.extras, [], 'before and after the bar is another bar');
+  assert.ok(gradeBar(snares, [...onBeat, hit(2380, 'snare')], BPM).passed, 'the next downbeat played early');
+  assert.ok(edges.passed);
+  assert.deepEqual(gradeBar(snares, onBeat, BPM, DEFAULT_GRADE, 1000).extras, []);
+  assert.deepEqual(gradeBar(snares, [...onBeat, hit(1500, 'tom1')], BPM, DEFAULT_GRADE, 1000).extras, [], 'nothing past now yet');
+});
+
+test('the hi-hat foot is only an extra in bars that write it', () => {
+  const foot = [300, 900, 1500, 2100].map((t) => hit(t, 'pedal'));
+  assert.ok(gradeBar(snares, [...onBeat, ...foot], BPM).passed, 'keeping time with the foot is fine');
+  const written = bar(note(0, 'pedal'), note(24, 'pedal'));
+  const g = gradeBar(written, [hit(0, 'pedal'), hit(1200, 'pedal'), hit(600, 'pedal')], BPM);
+  assert.equal(g.passed, false);
+  assert.deepEqual(g.extras.map((h) => h.time), [600]);
+});
+
 test('ghost notes and accents are judged on velocity', () => {
   const b = bar(note(0, 'snare', 'ghost'), note(12, 'snare', 'accent'));
   const right = gradeBar(b, [hit(0, 'snare', 30), hit(600, 'snare', 110)], BPM);

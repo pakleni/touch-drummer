@@ -267,4 +267,10 @@ export const en = {
   'Erase all progress? Your settings and kit setup are kept.': 'Erase all progress? Your settings and kit setup are kept.',
   'Progress erased.': 'Progress erased.',
   'Reset progress': 'Reset progress',
+  'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
+    'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.',
+  'Firefox needs a restart to find a newly plugged-in kit': 'Firefox needs a restart to find a newly plugged-in kit',
+  'Flash on every click': 'Flash on every click',
+  'For when the click is hard to hear over your drums. The timing check flashes too.':
+    'For when the click is hard to hear over your drums. The timing check flashes too.',
 };

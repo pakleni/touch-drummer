@@ -255,4 +255,10 @@ export const pt: Dict = {
   'Erase all progress? Your settings and kit setup are kept.': 'Apagar todo o progresso? Suas configurações e a bateria são mantidas.',
   'Progress erased.': 'Progresso apagado.',
   'Reset progress': 'Apagar progresso',
+  'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
+    'O Firefox só encontra uma bateria que já estava conectada quando ele foi aberto. Depois de conectar ou desconectar a bateria, reinicie o Firefox.',
+  'Firefox needs a restart to find a newly plugged-in kit': 'O Firefox precisa ser reiniciado para encontrar uma bateria recém-conectada',
+  'Flash on every click': 'Piscar a cada clique',
+  'For when the click is hard to hear over your drums. The timing check flashes too.':
+    'Para quando é difícil ouvir o clique por cima da bateria. O teste de sincronia também pisca.',
 };

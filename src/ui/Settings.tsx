@@ -3,7 +3,7 @@ import { audio } from '../audio/engine.ts';
 import { defaultNoteMap } from '../core/midimap.ts';
 import { INSTRUMENT_NAMES, INSTRUMENTS, type Instrument } from '../core/music.ts';
 import { newProgress } from '../core/progress.ts';
-import { attachInputs, connectMidi, hits, type PadHit } from '../input/input.ts';
+import { attachInputs, connectMidi, hits, isFirefox, type PadHit } from '../input/input.ts';
 import { reviveState, type Settings as Values, store, useStore } from '../store.ts';
 import { rich, t, tn, tx } from '../i18n/index.ts';
 import { Calibration } from './Calibration.tsx';
@@ -81,6 +81,12 @@ function Lessons() {
         help={t('Use hand-written grooves first, and generate bars only to fill gaps and target weak skills.')}
         checked={settings.preferMusical}
         onChange={(preferMusical) => store.settings({ preferMusical })}
+      />
+      <Toggle
+        label={t('Flash on every click')}
+        help={t('For when the click is hard to hear over your drums. The timing check flashes too.')}
+        checked={settings.visualClick}
+        onChange={(visualClick) => store.settings({ visualClick })}
       />
     </section>
   );
@@ -187,6 +193,7 @@ function Kit() {
                   ? 'Waiting for you to allow MIDI access…'
                   : 'No kit found. Plug your drum module in with USB and switch it on. Meanwhile the keyboard plays the drums.',
           )}
+          {isFirefox && midi.status !== 'unsupported' && <> {t('Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.')}</>}
         </p>
       )}
       <div class="row">

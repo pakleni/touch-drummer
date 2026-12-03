@@ -252,4 +252,10 @@ export const ar: Dict = {
   'Erase all progress? Your settings and kit setup are kept.': 'هل تمحو كل التقدم؟ ستبقى إعداداتك وإعداد الطقم.',
   'Progress erased.': 'تم محو التقدم.',
   'Reset progress': 'إعادة ضبط التقدم',
+  'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
+    'لا يجد Firefox إلا طقمًا كان موصولًا قبل تشغيله. بعد توصيل الطقم أو فصله، أعد تشغيل Firefox.',
+  'Firefox needs a restart to find a newly plugged-in kit': 'يحتاج Firefox إلى إعادة تشغيل ليجد طقمًا وُصّل للتو',
+  'Flash on every click': 'وميض مع كل نقرة',
+  'For when the click is hard to hear over your drums. The timing check flashes too.':
+    'عندما يصعب سماع النقرة فوق صوت الطبول. يومض فحص التوقيت أيضًا.',
 };

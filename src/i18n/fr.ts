@@ -254,4 +254,10 @@ export const fr: Dict = {
   'Erase all progress? Your settings and kit setup are kept.': 'Effacer toute la progression ? Vos réglages et votre batterie sont conservés.',
   'Progress erased.': 'Progression effacée.',
   'Reset progress': 'Effacer la progression',
+  'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
+    'Firefox ne trouve qu’une batterie branchée avant son ouverture. Après avoir branché ou débranché votre batterie, redémarrez Firefox.',
+  'Firefox needs a restart to find a newly plugged-in kit': 'Firefox doit redémarrer pour trouver une batterie qui vient d’être branchée',
+  'Flash on every click': 'Flash à chaque clic',
+  'For when the click is hard to hear over your drums. The timing check flashes too.':
+    'Quand le clic est difficile à entendre par-dessus la batterie. Le test de synchronisation clignote aussi.',
 };

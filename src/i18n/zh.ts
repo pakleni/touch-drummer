@@ -244,4 +244,10 @@ export const zh: Dict = {
   'Erase all progress? Your settings and kit setup are kept.': '清除所有进度吗？设置和鼓组配置会保留。',
   'Progress erased.': '进度已清除。',
   'Reset progress': '重置进度',
+  'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
+    'Firefox 只能找到在它启动前就已连接的鼓组。插入或拔出鼓组后，请重启 Firefox。',
+  'Firefox needs a restart to find a newly plugged-in kit': 'Firefox 需要重启才能找到新连接的鼓组',
+  'Flash on every click': '每次节拍器响时闪烁',
+  'For when the click is hard to hear over your drums. The timing check flashes too.':
+    '鼓声太大听不清节拍器时使用。延迟校准也会闪烁。',
 };

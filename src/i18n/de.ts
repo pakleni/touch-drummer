@@ -257,4 +257,10 @@ export const de: Dict = {
   'Erase all progress? Your settings and kit setup are kept.': 'Gesamten Fortschritt löschen? Einstellungen und Schlagzeug-Setup bleiben erhalten.',
   'Progress erased.': 'Fortschritt gelöscht.',
   'Reset progress': 'Fortschritt zurücksetzen',
+  'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
+    'Firefox findet nur ein Schlagzeug, das schon vor dem Start angeschlossen war. Starte Firefox neu, nachdem du dein Schlagzeug an- oder abgesteckt hast.',
+  'Firefox needs a restart to find a newly plugged-in kit': 'Firefox muss neu starten, um ein gerade angeschlossenes Schlagzeug zu finden',
+  'Flash on every click': 'Bei jedem Klick aufblitzen',
+  'For when the click is hard to hear over your drums. The timing check flashes too.':
+    'Wenn der Klick neben dem Schlagzeug schwer zu hören ist. Der Timing-Test blitzt auch.',
 };
