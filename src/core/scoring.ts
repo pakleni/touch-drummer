@@ -186,27 +186,41 @@ export function gradeBar(bar: Bar, hits: Hit[], bpm: number, o: GradeOptions = D
 export interface Tally {
   n: number;
   ok: number;
-  /** Sum of signed offsets and how many there were, for the average. */
+  /** Sum of signed offsets, of their squares, and how many there were. */
   off: number;
+  sq: number;
   m: number;
+  /** Bars the element was in, and how many of them it had a mistake in. */
+  bars: number;
+  errBars: number;
 }
 
-export const emptyTally = (): Tally => ({ n: 0, ok: 0, off: 0, m: 0 });
+export const emptyTally = (): Tally => ({ n: 0, ok: 0, off: 0, sq: 0, m: 0, bars: 0, errBars: 0 });
 
-/** Add the graded strokes of one attempt to per-element tallies. */
+/** A stroke that counts against its element: missed, on the wrong pad, or at the wrong strength. */
+export const isError = (r: Result): boolean => r.grade === 'miss' || r.grade === 'wrong' || r.dynamicOk === false;
+
+/** Add one graded bar to per-element tallies. Grace notes aren't timed; a flam is timed on its main stroke. */
 export function tally(results: Result[], into: Record<string, Tally> = {}): Record<string, Tally> {
+  const inBar = new Set<string>();
+  const wrong = new Set<string>();
   for (const r of results) {
     if (r.grade === 'pending') continue;
     for (const el of r.exp.els) {
       const t = (into[el] ??= emptyTally());
+      inBar.add(el);
+      if (isError(r)) wrong.add(el);
       t.n++;
       if (r.accurate) t.ok++;
       if (r.offset !== undefined) {
         t.off += r.offset;
+        t.sq += r.offset * r.offset;
         t.m++;
       }
     }
   }
+  for (const el of inBar) into[el]!.bars++;
+  for (const el of wrong) into[el]!.errBars++;
   return into;
 }
 

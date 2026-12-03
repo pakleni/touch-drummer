@@ -1,12 +1,19 @@
 import { useState } from 'preact/hooks';
 import { ELEMENTS } from '../core/elements.ts';
-import { accuracyOf, type ElementInfo, elementStates, playedTempos, toggleOverride } from '../core/progress.ts';
+import { bestStreak, type ElementInfo, elementStates, playedTempos, type Progress, streak, toggleOverride } from '../core/progress.ts';
 import { lang, t, tx } from '../i18n/index.ts';
 import { store, useStore } from '../store.ts';
 import { percent } from './common.tsx';
 import { LineChart } from './charts.tsx';
 import { ElementIcon } from './icons.tsx';
-import { tone } from './Metrics.tsx';
+import { describeBias, tone } from './Metrics.tsx';
+
+/** A skill's accuracy over its latest lessons at a tempo, from the lesson history. */
+function accuracyAt(p: Progress, id: string, bpm: number): number | null {
+  const lessons = p.history.filter((h) => h.bpm === bpm && h.elements[id]?.n).slice(-10);
+  const n = lessons.reduce((a, h) => a + h.elements[id]!.n, 0);
+  return n ? lessons.reduce((a, h) => a + h.elements[id]!.ok, 0) / n : null;
+}
 
 const STATE_LABEL = { locked: 'Locked', unlocked: 'Unlocked', mastered: 'Mastered' } as const;
 
@@ -31,7 +38,6 @@ function ElementMap({ states, tempo }: { states: ElementInfo[]; tempo: number })
                 <span class="element-state">
                   {t(STATE_LABEL[s.state])}
                   {s.manual && ` · ${t('manual')}`}
-                  {s.accuracy !== null && ` · ${percent(s.accuracy)}`}
                 </span>
               </button>
             </li>
@@ -47,7 +53,7 @@ export function Stats() {
   const tempos = playedTempos(progress);
   const [tempo, setTempo] = useState(progress.tempo);
   const [chart, setChart] = useState('all');
-  const states = elementStates(progress, tempo, settings.lessonsToMaster);
+  const states = elementStates(progress, tempo, settings.toleranceMs);
   const options = [...new Set([...tempos, progress.tempo])].sort((a, b) => a - b);
   const when = (at: number) => new Date(at).toLocaleString(lang(), { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -74,6 +80,32 @@ export function Stats() {
         </label>
       </div>
       <ElementMap states={states} tempo={tempo} />
+
+      {states.some((s) => s.bars > 0) && (
+        <section>
+          <h2>{t('Mastery at {bpm} BPM', { bpm: tempo })}</h2>
+          <p class="muted small">{t('Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.')}</p>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>{t('Skill')}</th><th>{t('Timing')}</th><th>{t('Steadiness')}</th><th>{t('Mistakes')}</th><th>{t('Bars')}</th><th /></tr>
+              </thead>
+              <tbody>
+                {states.filter((s) => s.bars > 0).map((s) => (
+                  <tr key={s.id}>
+                    <td>{tx(ELEMENTS.find((e) => e.id === s.id)!.name)}</td>
+                    <td>{describeBias(s.bias)}</td>
+                    <td>{s.spread === null ? '–' : `±${Math.round(s.spread)} ms`}</td>
+                    <td>{percent(s.errorRate)}</td>
+                    <td>{Math.floor(s.bars)}</td>
+                    <td class={s.state === 'mastered' ? 'good' : ''}>{t(STATE_LABEL[s.state])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <section>
         <h2>{t('Accuracy over time')}</h2>
@@ -113,8 +145,8 @@ export function Stats() {
                   <tr key={e.id}>
                     <td>{tx(e.name)}</td>
                     {tempos.map((bpm) => {
-                      const a = accuracyOf(progress, e.id, bpm, settings.lessonsToMaster);
-                      return <td key={bpm} class={a.accuracy === null ? '' : a.accuracy >= 0.8 ? 'good' : 'weak'}>{percent(a.accuracy)}</td>;
+                      const a = accuracyAt(progress, e.id, bpm);
+                      return <td key={bpm} class={a === null ? '' : a >= 0.8 ? 'good' : 'weak'}>{percent(a)}</td>;
                     })}
                   </tr>
                 ))}
@@ -127,6 +159,7 @@ export function Stats() {
       {progress.history.length > 0 && (
         <section>
           <h2>{t('Recent lessons')}</h2>
+          <p class="muted small">{t('Streak: {n} lessons in a row without mistakes, best {best}.', { n: streak(progress), best: bestStreak(progress) })}</p>
           <div class="table-scroll">
             <table>
               <thead>

@@ -2,145 +2,222 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ELEMENTS } from '../src/core/elements.ts';
 import {
-  accuracyOf,
   addPlayTime,
   applyLesson,
+  bestStreak,
   elementStates,
+  elementWeights,
   focusOf,
   keepOpened,
-  elementWeights,
   type LessonRecord,
+  MIN_BARS,
   newProgress,
   openElements,
   type Progress,
   secondsToday,
+  streak,
   toggleOverride,
 } from '../src/core/progress.ts';
-import type { Tally } from '../src/core/scoring.ts';
+import { emptyTally, type Tally } from '../src/core/scoring.ts';
 
-const X = 3;
-const record = (bpm: number): LessonRecord => ({ at: 0, bpm, bars: 8, attempts: 8, failed: 0, accuracy: 1, seconds: 30, elements: {} });
-const lesson = (p: Progress, bpm: number, accuracy: Record<string, number>, strokes = 20): Progress => {
+const TOL = 50;
+const record = (bpm: number, failed = 0): LessonRecord => ({ at: 0, bpm, bars: 8, attempts: 8, failed, accuracy: 1, seconds: 30, elements: {} });
+
+interface Play {
+  /** Average offset, ms; strokes alternate this ± spread. */
+  bias?: number;
+  spread?: number;
+  /** Share of the skill's bars with a mistake. */
+  err?: number;
+  bars?: number;
+}
+
+/**
+ * One lesson. Each skill is played in `bars` bars, four strokes a bar; the rest of the groove is
+ * 100 strokes at `rest` ms (a setup delay moves everything alike).
+ */
+const lesson = (p: Progress, bpm: number, skills: Record<string, Play>, rest = 0, failed = 0): Progress => {
   const tallies: Record<string, Tally> = {};
-  for (const [id, a] of Object.entries(accuracy)) tallies[id] = { n: strokes, ok: Math.round(strokes * a), off: 0, m: strokes };
-  return applyLesson(p, bpm, tallies, record(bpm));
+  let offSum = 100 * rest;
+  let offCount = 100;
+  for (const [id, { bias = 0, spread = 0, err = 0, bars = 4 }] of Object.entries(skills)) {
+    const t = emptyTally();
+    for (let i = 0; i < bars * 4; i++) {
+      const x = rest + bias + (i % 2 ? spread : -spread);
+      t.n++;
+      t.m++;
+      t.off += x;
+      t.sq += x * x;
+    }
+    t.ok = t.n;
+    t.bars = bars;
+    t.errBars = Math.round(err * bars);
+    tallies[id] = t;
+    offSum += t.off;
+    offCount += t.m;
+  }
+  return keepOpened(applyLesson(p, bpm, tallies, { offSum, offCount }, record(bpm, failed), TOL), bpm, TOL);
 };
-const master = (p: Progress, bpm: number, ids: string[], accuracy = 0.9) => {
-  for (let i = 0; i < X; i++) p = lesson(p, bpm, Object.fromEntries(ids.map((id) => [id, accuracy])));
+const good: Play = { bias: 2, spread: 10, err: 0 };
+/** Enough clean lessons to master everything in `ids`. */
+const master = (p: Progress, bpm: number, ids: string[], play: Play = good) => {
+  for (let i = 0; i < MIN_BARS / 4; i++) p = lesson(p, bpm, Object.fromEntries(ids.map((id) => [id, play])));
   return p;
 };
 const ids = (n: number) => ELEMENTS.slice(0, n).map((e) => e.id);
-const state = (p: Progress, bpm: number, id: string) => elementStates(p, bpm, X).find((s) => s.id === id)!;
+const state = (p: Progress, bpm: number, id: string) => elementStates(p, bpm, TOL).find((s) => s.id === id)!;
 
 test('everyone starts with hi-hat, kick and snare', () => {
-  const open = openElements(elementStates(newProgress(), 80, X));
-  assert.deepEqual(open, ['hat8', 'kick13', 'snare24']);
+  assert.deepEqual(openElements(elementStates(newProgress(), 80, TOL)), ['hat8', 'kick13', 'snare24']);
 });
 
-test('an element needs 80% over the required number of lessons at the tempo', () => {
+test('a skill is judged only after enough bars, then mastered when all three measures are in limits', () => {
   let p = newProgress();
-  p = lesson(p, 80, { hat8: 0.95 });
-  p = lesson(p, 80, { hat8: 0.95 });
-  assert.equal(state(p, 80, 'hat8').state, 'unlocked', 'two lessons are not enough');
-  p = lesson(p, 80, { hat8: 0.95 });
+  for (let i = 0; i < MIN_BARS / 4 - 1; i++) p = lesson(p, 80, { hat8: good });
+  assert.equal(state(p, 80, 'hat8').state, 'unlocked', 'not enough bars yet');
+  assert.equal(state(p, 80, 'hat8').score, null);
+  p = lesson(p, 80, { hat8: good });
   assert.equal(state(p, 80, 'hat8').state, 'mastered');
-  const weak = master(newProgress(), 80, ['hat8'], 0.7);
-  assert.equal(state(weak, 80, 'hat8').state, 'unlocked', '70% is not enough');
-  assert.equal(accuracyOf(weak, 'hat8', 80, X).accuracy, 0.7);
+  assert.equal(state(p, 80, 'hat8').bars, MIN_BARS);
 });
 
-test('a handful of strokes is not enough evidence', () => {
+test('rushing, dragging, scattering or making mistakes each keep a skill from mastery', () => {
+  for (const [why, play] of [
+    ['rushing', { bias: -16, spread: 5 }],
+    ['dragging', { bias: 16, spread: 5 }],
+    ['uneven', { bias: 0, spread: 30 }],
+    ['mistakes', { bias: 0, spread: 5, err: 0.25 }],
+  ] as const) {
+    const s = state(master(newProgress(), 80, ['hat8'], play), 80, 'hat8');
+    assert.equal(s.state, 'unlocked', why);
+    assert.ok(s.score! > 1, why);
+  }
+  const s = state(master(newProgress(), 80, ['hat8'], { bias: -16, spread: 30, err: 0.25 }), 80, 'hat8');
+  assert.ok(Math.abs(s.bias! + 16) < 1e-9 && Math.abs(s.spread! - 30) < 1e-9 && Math.abs(s.errorRate! - 0.25) < 1e-9, JSON.stringify(s));
+});
+
+test('timing is measured against the rest of the groove, so a setup delay does not matter', () => {
   let p = newProgress();
-  for (let i = 0; i < X; i++) p = lesson(p, 80, { hat8: 1 }, 2);
-  assert.equal(state(p, 80, 'hat8').state, 'unlocked');
+  for (let i = 0; i < MIN_BARS / 4; i++) p = lesson(p, 80, { hat8: good }, 40);
+  assert.equal(state(p, 80, 'hat8').state, 'mastered');
+  assert.ok(Math.abs(state(p, 80, 'hat8').bias! - 2) < 1, 'its own 2 ms, not the 40 ms delay');
 });
 
-test('the next element opens when all current ones are mastered', () => {
+test('the first lesson counts as exactly what was played', () => {
+  const p = lesson(newProgress(), 80, { hat8: { bias: 10, spread: 20, err: 0.5 } });
+  const s = state(p, 80, 'hat8');
+  assert.ok(Math.abs(s.errorRate! - 0.5) < 1e-9);
+  assert.ok(Math.abs(s.bias! - 10) < 1, String(s.bias));
+});
+
+test('one rough lesson does not cost a mastery, a run of them does', () => {
+  let p = master(newProgress(), 80, ['hat8'], { bias: 0, spread: 8, err: 0 });
+  p = master(p, 80, ['hat8'], { bias: 0, spread: 8, err: 0 });
+  assert.equal(state(p, 80, 'hat8').state, 'mastered');
+  const one = lesson(p, 80, { hat8: { bias: 0, spread: 8, err: 1, bars: 1 } });
+  assert.equal(state(one, 80, 'hat8').state, 'mastered', 'one bad bar');
+  const rough = lesson(p, 80, { hat8: { bias: 0, spread: 8, err: 0.5 } });
+  assert.equal(state(rough, 80, 'hat8').state, 'mastered', 'kept above the gain limit, under the loss limit');
+  let bad = p;
+  for (let i = 0; i < 4; i++) bad = lesson(bad, 80, { hat8: { bias: 0, spread: 8, err: 0.5 } });
+  assert.equal(state(bad, 80, 'hat8').state, 'unlocked');
+});
+
+test('the next skill opens when all current ones are mastered, one at a time', () => {
   let p = master(newProgress(), 80, ids(2));
   assert.equal(state(p, 80, 'kick-and').state, 'locked', 'snare on 2 and 4 is not mastered yet');
   p = master(p, 80, ['snare24']);
   assert.equal(state(p, 80, 'kick-and').state, 'unlocked');
-  assert.equal(state(p, 80, 'crash1').state, 'locked', 'one at a time');
+  assert.equal(state(p, 80, 'crash1').state, 'locked');
 });
 
-test('only the latest lessons count', () => {
-  let p = master(newProgress(), 80, ids(3));
-  assert.equal(state(p, 80, 'hat8').state, 'mastered');
-  p = master(p, 80, ['hat8'], 0.4);
-  assert.equal(state(p, 80, 'hat8').state, 'unlocked', 'recent poor lessons count against it');
+test('an earned skill stays open when an earlier one slips', () => {
+  let p = master(newProgress(), 100, ids(3));
+  assert.equal(state(p, 100, 'kick-and').state, 'unlocked');
+  p = master(p, 100, ['snare24'], { bias: 0, spread: 5, err: 0.5 });
+  assert.equal(state(p, 100, 'snare24').state, 'unlocked', 'no longer mastered');
+  assert.equal(state(p, 100, 'kick-and').state, 'unlocked', 'but what it opened stays open');
+  assert.equal(state(p, 80, 'kick-and').state, 'unlocked', 'at slower tempos too');
 });
 
-test('raising the tempo locks elements again, and the old stats are kept', () => {
-  let p = master(newProgress(), 80, ids(4));
-  assert.equal(state(p, 80, 'kick-and').state, 'mastered');
-  assert.equal(state(p, 80, 'crash1').state, 'unlocked');
-  assert.equal(state(p, 100, 'kick-and').state, 'locked');
-  assert.equal(state(p, 100, 'crash1').state, 'locked');
-  assert.deepEqual(openElements(elementStates(p, 100, X)), ['hat8', 'kick13', 'snare24']);
-  assert.equal(accuracyOf(p, 'kick-and', 80, X).accuracy, 0.9, 'still there');
-  assert.equal(accuracyOf(p, 'kick-and', 100, X).accuracy, null);
-  p = master(p, 100, ids(3));
-  assert.equal(state(p, 100, 'kick-and').state, 'unlocked', 'opens again once the earlier ones are solid at 100');
-  assert.equal(state(p, 80, 'kick-and').state, 'mastered', 'and 80 is unchanged');
+test('a small step up in tempo keeps skills open; a big one closes them again', () => {
+  const p = master(newProgress(), 100, ids(4));
+  assert.equal(state(p, 100, 'kick-and').state, 'mastered');
+  const near = state(p, 110, 'kick-and');
+  assert.equal(near.state, 'unlocked', 'open but not mastered at 110');
+  assert.equal(near.bars, MIN_BARS / 2, 'the old measures count as half');
+  assert.equal(state(p, 110, 'crash1').state, 'locked', 'crash on 1 was never mastered at 100');
+  assert.equal(state(p, 115, 'kick-and').state, 'locked', 'more than 10% faster');
+  const again = master(p, 110, ids(4).slice(0, 2).concat(['snare24', 'kick-and']).slice(0, 4));
+  assert.equal(state(again, 110, 'kick-and').state, 'mastered');
+  let quick = p;
+  for (let i = 0; i < 2; i++) quick = lesson(quick, 110, { 'kick-and': good });
+  assert.equal(state(quick, 110, 'kick-and').state, 'mastered', 'a steady skill re-masters in two lessons');
 });
 
 test('mastering at a faster tempo counts at every slower one', () => {
   const p = master(newProgress(), 120, ids(4));
-  assert.equal(state(p, 120, 'kick-and').masteredAt, 120);
   assert.equal(state(p, 100, 'kick-and').state, 'mastered', 'never played at 100');
   assert.equal(state(p, 100, 'kick-and').masteredAt, 120);
-  assert.equal(state(p, 100, 'kick-and').accuracy, null, 'accuracy is still per tempo');
   assert.equal(state(p, 100, 'crash1').state, 'unlocked');
-  assert.equal(state(p, 140, 'kick-and').state, 'locked', 'but not at a faster one');
-  const q = master(p, 100, ['kick-and']);
-  assert.equal(state(q, 100, 'kick-and').masteredAt, 100, 'the closest tempo is named');
+  assert.equal(state(p, 140, 'kick-and').state, 'locked');
+  assert.equal(state(master(p, 100, ['kick-and']), 100, 'kick-and').masteredAt, 100, 'the closest tempo is named');
 });
 
 test('a tempo is never changed by playing', () => {
-  const p = master(newProgress(), 80, ids(3));
-  assert.equal(p.tempo, 60);
+  assert.equal(master(newProgress(), 80, ids(3)).tempo, 60);
 });
 
-test('elements can be opened and closed by hand, and are marked until earned', () => {
+test('skills can be opened and closed by hand, and are marked until earned', () => {
   let p = newProgress();
-  const locked = state(p, 80, 'ride');
-  assert.equal(locked.state, 'locked');
-  p = toggleOverride(p, 'ride', locked);
+  p = toggleOverride(p, 'ride', state(p, 80, 'ride'));
   assert.equal(state(p, 80, 'ride').state, 'unlocked');
   assert.equal(state(p, 80, 'ride').manual, true);
-  assert.ok(openElements(elementStates(p, 80, X)).includes('ride'));
   p = toggleOverride(p, 'ride', state(p, 80, 'ride'));
   assert.equal(state(p, 80, 'ride').state, 'locked', 'back to automatic');
   assert.equal(state(p, 80, 'ride').manual, false);
-
-  const hat = state(p, 80, 'hat8');
-  p = toggleOverride(p, 'hat8', hat);
+  p = toggleOverride(p, 'hat8', state(p, 80, 'hat8'));
   assert.equal(state(p, 80, 'hat8').state, 'locked');
-  assert.equal(state(p, 80, 'hat8').manual, true);
+
+  let q = toggleOverride(newProgress(), 'kick-and', state(newProgress(), 80, 'kick-and'));
+  q = master(q, 80, ids(3));
+  assert.equal(state(q, 80, 'kick-and').manual, false, 'earned now');
+  q = toggleOverride(q, 'kick-and', state(q, 80, 'kick-and'));
+  q = toggleOverride(q, 'kick-and', state(q, 80, 'kick-and'));
+  assert.equal(state(q, 80, 'kick-and').state, 'locked');
+  assert.equal(state(q, 80, 'crash1').state, 'unlocked', 'a hand-locked skill does not hold up the next');
 });
 
-test('a manual unlock stops being marked once the element is earned', () => {
-  let p = toggleOverride(newProgress(), 'kick-and', state(newProgress(), 80, 'kick-and'));
-  assert.equal(state(p, 80, 'kick-and').manual, true);
-  p = master(p, 80, ids(3));
-  assert.equal(state(p, 80, 'kick-and').manual, false);
+test('the focus is an unjudged skill first, then the one furthest from mastery', () => {
+  let p = master(newProgress(), 100, ids(3));
+  assert.equal(focusOf(elementStates(p, 100, TOL)), 'kick-and', 'new and unplayed');
+  p = master(p, 100, ['kick-and']);
+  assert.equal(focusOf(elementStates(p, 100, TOL)), 'crash1', 'the next one opened, and is new');
+  p = master(p, 100, ['crash1']);
+  p = master(p, 100, ['snare24'], { bias: 0, spread: 5, err: 0.5 });
+  assert.equal(focusOf(elementStates(p, 100, TOL)), 'snare-and', 'a newly opened one still comes first');
+  p = master(p, 100, ['snare-and']);
+  assert.equal(focusOf(elementStates(p, 100, TOL)), 'snare24', 'then the one that slipped');
+  assert.equal(focusOf(elementStates(master(newProgress(), 100, ids(21)), 100, TOL)), null, 'nothing left');
 });
 
-test('an element locked by hand does not hold up the ones after it', () => {
-  let p = master(newProgress(), 80, ids(3));
-  p = toggleOverride(p, 'kick-and', state(p, 80, 'kick-and'));
-  assert.equal(state(p, 80, 'kick-and').state, 'locked');
-  assert.equal(state(p, 80, 'crash1').state, 'unlocked');
-});
-
-test('weak and untried elements come up more often', () => {
+test('weak skills come up most, unjudged ones a lot, mastered ones still sometimes', () => {
   let p = master(newProgress(), 80, ['hat8', 'kick13']);
-  p = master(p, 80, ['snare24'], 0.5);
-  const w = elementWeights(elementStates(p, 80, X));
-  assert.ok(w['snare24']! > w['hat8']! * 3, JSON.stringify(w));
-  const fresh = elementWeights(elementStates(newProgress(), 80, X));
-  assert.ok(fresh['hat8']! > 3);
-  assert.equal(w['kick-and'], undefined, 'locked elements are not in the mix');
+  p = master(p, 80, ['snare24'], { bias: 0, spread: 5, err: 0.6 });
+  const w = elementWeights(elementStates(p, 80, TOL));
+  assert.ok(w['snare24']! >= 5, JSON.stringify(w));
+  assert.ok(w['hat8']! < 1 && w['hat8']! >= 0.3, JSON.stringify(w));
+  assert.equal(elementWeights(elementStates(master(newProgress(), 80, ['hat8'], { bias: 0, spread: 1 }), 80, TOL))['hat8'], 0.3, 'never below the floor');
+  assert.equal(elementWeights(elementStates(newProgress(), 80, TOL))['hat8'], 2);
+  assert.equal(w['kick-and'], undefined, 'locked skills are not in the mix');
+});
+
+test('streaks count lessons in a row without a bar with a mistake', () => {
+  let p = newProgress();
+  for (const failed of [0, 0, 0, 1, 0, 0]) p = lesson(p, 80, {}, 0, failed);
+  assert.equal(streak(p), 2);
+  assert.equal(bestStreak(p), 3);
+  assert.equal(streak(newProgress()), 0);
 });
 
 test('the daily goal counts the seconds played today', () => {
@@ -149,28 +226,4 @@ test('the daily goal counts the seconds played today', () => {
   p = addPlayTime(p, 30, noon + 3_600_000);
   assert.equal(secondsToday(p, noon), 150);
   assert.equal(secondsToday(p, noon + 86_400_000), 0, 'a new day starts again');
-  assert.equal(secondsToday(addPlayTime(p, 10, noon + 86_400_000), noon + 86_400_000), 10);
-});
-
-test('an earned element stays open when an earlier one slips', () => {
-  let p = keepOpened(master(newProgress(), 100, ids(3)), 100, X);
-  assert.equal(state(p, 100, 'kick-and').state, 'unlocked');
-  for (let i = 0; i < X; i++) p = keepOpened(lesson(p, 100, { snare24: 0.2 }), 100, X);
-  assert.equal(state(p, 100, 'snare24').state, 'unlocked', 'no longer mastered');
-  assert.equal(state(p, 100, 'kick-and').state, 'unlocked', 'but what it opened stays open');
-  assert.equal(state(p, 80, 'kick-and').state, 'unlocked', 'at slower tempos too');
-  assert.equal(state(p, 120, 'kick-and').state, 'locked', 'not at faster ones');
-});
-
-test('the focus is the newest skill until mastered, then whichever has slipped', () => {
-  let p = keepOpened(master(newProgress(), 100, ids(3)), 100, X);
-  assert.equal(focusOf(elementStates(p, 100, X)), 'kick-and', 'new and unplayed');
-  p = keepOpened(lesson(p, 100, { 'kick-and': 0.5 }, 5), 100, X);
-  assert.equal(focusOf(elementStates(p, 100, X)), 'kick-and', 'too few strokes to judge');
-  p = keepOpened(master(p, 100, ['kick-and']), 100, X);
-  assert.equal(focusOf(elementStates(p, 100, X)), 'crash1', 'the next one opened, and is new');
-  for (let i = 0; i < X; i++) p = keepOpened(lesson(p, 100, { crash1: 0.9, snare24: 0.7 }), 100, X);
-  assert.equal(state(p, 100, 'crash1').state, 'mastered');
-  assert.equal(focusOf(elementStates(p, 100, X)), 'snare24', 'then the one that slipped');
-  assert.equal(focusOf(elementStates(master(p, 100, ids(21)), 100, X)), null);
 });

@@ -1,28 +1,41 @@
 import { ELEMENTS, INITIAL_ELEMENTS } from './elements.ts';
 import type { Tally } from './scoring.ts';
 
-/** An element counts as mastered at this accuracy. */
-export const MASTERY = 0.8;
-/** ...and only with at least this many strokes behind it. */
-export const MIN_STROKES = 12;
-const RECENT_LESSONS = 10;
+// ALPHA, MIN_BARS and HYSTERESIS were tuned by simulating players: a steady one masters a focus
+// skill in about 4 lessons, and one bad bar after that rarely costs the mastery.
+/** How far one lesson moves a skill's running measures, when the skill filled at least FULL_STEP_BARS bars. */
+export const ALPHA = 0.2;
+const FULL_STEP_BARS = 4;
+/** A skill isn't judged until it has been played in this many bars at a tempo. */
+export const MIN_BARS = 16;
+/** Mastery is gained at the limits and lost only beyond this multiple of them, so it doesn't flicker. */
+const HYSTERESIS = 1.5;
+/** Error rate (share of bars with a mistake) a mastered skill stays under. */
+export const ERROR_LIMIT = 0.1;
+/** A skill mastered this much slower stays open at a new tempo, its old measures counting half. */
+const CARRY_RATIO = 1.1;
+const CARRY_SHARE = 0.5;
 export const HISTORY_LIMIT = 300;
 export const MIN_BPM = 30;
 export const MAX_BPM = 240;
 
-/** What one lesson contributed to one element. */
-export interface Slice {
-  n: number;
-  ok: number;
+/**
+ * A skill at one tempo, as running sums. Each lesson blends in with a step; dividing by the
+ * weight undoes the start at zero, so the first lesson counts as exactly what was played.
+ */
+export interface SkillStat {
+  /** Offsets (ms, measured against the other strokes of the lesson) and their squares. */
   off: number;
-  m: number;
-}
-
-export interface TempoStat {
-  /** The latest lessons, oldest first. */
-  recent: Slice[];
-  n: number;
-  ok: number;
+  sq: number;
+  /** Weight behind the timing sums. A lesson with nothing else to time against adds none. */
+  tw: number;
+  /** Share of bars with a mistake, and its weight. */
+  err: number;
+  ew: number;
+  /** Bars played with the skill in them. */
+  bars: number;
+  /** Mastered after the last update; it decides which limits apply (see HYSTERESIS). */
+  mastered: boolean;
 }
 
 export interface LessonRecord {
@@ -33,14 +46,15 @@ export interface LessonRecord {
   failed: number;
   accuracy: number;
   seconds: number;
-  elements: Record<string, { n: number; ok: number }>;
+  /** Per skill: strokes and accurate ones, and bars and bars with a mistake. */
+  elements: Record<string, { n: number; ok: number; bars?: number; err?: number }>;
 }
 
 export interface Progress {
   /** Set by the player; nothing changes it automatically. */
   tempo: number;
-  /** Accuracy per element and per tempo. Never thrown away when the tempo changes. */
-  elements: Record<string, Record<string, TempoStat>>;
+  /** Measures per skill and per tempo. Never thrown away when the tempo changes. */
+  elements: Record<string, Record<string, SkillStat>>;
   /** Elements unlocked or locked by hand. */
   overrides: Record<string, 'unlocked' | 'locked'>;
   /** The fastest tempo each element has been earned at. It stays open there and at every slower tempo. */
@@ -61,64 +75,113 @@ export const newProgress = (): Progress => ({
 
 export type ElementState = 'locked' | 'unlocked' | 'mastered';
 
-export interface ElementInfo {
+/** What a skill is measured against: a share of the timing tolerance. */
+export const limits = (toleranceMs: number) => ({ bias: toleranceMs / 4, spread: toleranceMs / 2, error: ERROR_LIMIT });
+
+export interface Measures {
+  /** Mean offset against the rest of the groove, ms; negative rushes. Null until timed. */
+  bias: number | null;
+  /** How much its strokes scatter, ms. Null until timed. */
+  spread: number | null;
+  /** Share of its bars with a mistake. Null until played. */
+  errorRate: number | null;
+  bars: number;
+}
+
+export function measures(stat: SkillStat | undefined): Measures {
+  if (!stat) return { bias: null, spread: null, errorRate: null, bars: 0 };
+  const bias = stat.tw > 0 ? stat.off / stat.tw : null;
+  return {
+    bias,
+    spread: bias === null ? null : Math.sqrt(Math.max(0, stat.sq / stat.tw - bias * bias)),
+    errorRate: stat.ew > 0 ? stat.err / stat.ew : null,
+    bars: stat.bars,
+  };
+}
+
+/** A skill's worst measure against its limit, so 1 is right at it. Null until it has been timed. */
+export function rawScore(m: Measures, toleranceMs: number): number | null {
+  if (m.bias === null || m.spread === null || m.errorRate === null) return null;
+  const l = limits(toleranceMs);
+  return Math.max(Math.abs(m.bias) / l.bias, m.spread / l.spread, m.errorRate / l.error);
+}
+
+/** How far a skill is from mastery (see rawScore), or null while there are too few bars to judge. */
+export const scoreOf = (m: Measures, toleranceMs: number): number | null => (m.bars < MIN_BARS ? null : rawScore(m, toleranceMs));
+
+function judge(stat: SkillStat | undefined, toleranceMs: number): boolean {
+  const score = scoreOf(measures(stat), toleranceMs);
+  return score !== null && score < (stat!.mastered ? HYSTERESIS : 1);
+}
+
+/** The slowest tempo below `bpm`, within reach, at which the skill is mastered. */
+function carrySource(p: Progress, id: string, bpm: number, toleranceMs: number): number | null {
+  const tempos = Object.keys(p.elements[id] ?? {})
+    .map(Number)
+    .filter((t) => t < bpm && t * CARRY_RATIO >= bpm)
+    .sort((a, b) => b - a);
+  return tempos.find((t) => judge(p.elements[id]![t], toleranceMs)) ?? null;
+}
+
+/** A skill's stat at a tempo. Unplayed there, it starts from a nearby slower tempo where it was mastered, at half weight. */
+export function statAt(p: Progress, id: string, bpm: number, toleranceMs: number): SkillStat | undefined {
+  const own = p.elements[id]?.[bpm];
+  if (own) return own;
+  const from = carrySource(p, id, bpm, toleranceMs);
+  if (from === null) return undefined;
+  const s = p.elements[id]![from]!;
+  const k = CARRY_SHARE;
+  return { off: s.off * k, sq: s.sq * k, tw: s.tw * k, err: s.err * k, ew: s.ew * k, bars: MIN_BARS * k, mastered: false };
+}
+
+export const isMastered = (p: Progress, id: string, bpm: number, toleranceMs: number): boolean => judge(p.elements[id]?.[bpm], toleranceMs);
+
+/** The slowest tempo at or above `bpm` where the element is mastered: mastering it faster counts slower too. */
+export function masteredAt(p: Progress, id: string, bpm: number, toleranceMs: number): number | null {
+  const tempos = Object.keys(p.elements[id] ?? {}).map(Number).filter((t) => t >= bpm).sort((a, b) => a - b);
+  return tempos.find((t) => isMastered(p, id, t, toleranceMs)) ?? null;
+}
+
+export interface ElementInfo extends Measures {
   id: string;
   state: ElementState;
   /** Opened or closed by hand rather than earned. */
   manual: boolean;
-  /** Accuracy over the latest lessons at this tempo, or null if there are none. */
-  accuracy: number | null;
-  lessons: number;
-  /** Strokes of it over those lessons. */
-  strokes: number;
   /** The tempo it was mastered at: this one, or a faster one. Null if not mastered. */
   masteredAt: number | null;
-}
-
-export function accuracyOf(p: Progress, id: string, bpm: number, lessons: number): { accuracy: number | null; lessons: number; strokes: number } {
-  const slices = p.elements[id]?.[bpm]?.recent.slice(-lessons) ?? [];
-  const n = slices.reduce((s, x) => s + x.n, 0);
-  const ok = slices.reduce((s, x) => s + x.ok, 0);
-  return { accuracy: n ? ok / n : null, lessons: slices.length, strokes: n };
-}
-
-export function isMastered(p: Progress, id: string, bpm: number, lessons: number): boolean {
-  const a = accuracyOf(p, id, bpm, lessons);
-  return a.lessons >= lessons && a.strokes >= MIN_STROKES && (a.accuracy ?? 0) >= MASTERY;
-}
-
-/** The slowest tempo at or above `bpm` where the element is mastered: mastering it faster counts slower too. */
-export function masteredAt(p: Progress, id: string, bpm: number, lessons: number): number | null {
-  const tempos = Object.keys(p.elements[id] ?? {}).map(Number).filter((t) => t >= bpm).sort((a, b) => a - b);
-  return tempos.find((t) => isMastered(p, id, t, lessons)) ?? null;
+  /** How far from mastery (see scoreOf), or null while there are too few bars to judge. */
+  score: number | null;
+  /** The same, however few bars, for showing how it's going. */
+  raw: number | null;
 }
 
 /**
  * Where every element stands at a tempo. The first three are always open. Each later one
  * opens when everything before it is mastered at this tempo or a faster one, and once earned
- * it stays open even if an earlier one slips. Raising the tempo closes the later ones again
- * until they are earned there. Nothing is forgotten.
+ * it stays open even if an earlier one slips. A skill mastered up to 10% slower stays open too,
+ * so small tempo steps don't close anything; bigger ones close the later skills again until
+ * they are earned there. Nothing is forgotten.
  */
-export function elementStates(p: Progress, bpm: number, lessons: number): ElementInfo[] {
+export function elementStates(p: Progress, bpm: number, toleranceMs: number): ElementInfo[] {
   let earned = true;
   return ELEMENTS.map((e, i) => {
     const override = p.overrides[e.id];
-    const natural = i < INITIAL_ELEMENTS || earned || (p.opened?.[e.id] ?? 0) >= bpm;
-    const at = masteredAt(p, e.id, bpm, lessons);
+    const at = masteredAt(p, e.id, bpm, toleranceMs);
     const mastered = at !== null;
+    const natural = i < INITIAL_ELEMENTS || earned || (p.opened?.[e.id] ?? 0) >= bpm || (!mastered && carrySource(p, e.id, bpm, toleranceMs) !== null);
     const open = override === 'locked' ? false : override === 'unlocked' ? true : natural;
     // A hand-locked element is skipped, so it doesn't hold up the ones after it.
     if (!(mastered || override === 'locked')) earned = false;
-    const a = accuracyOf(p, e.id, bpm, lessons);
+    const m = measures(statAt(p, e.id, bpm, toleranceMs));
     return {
       id: e.id,
       state: !open ? 'locked' : mastered ? 'mastered' : 'unlocked',
       // Once an element opens on its own merit the override has been earned.
       manual: override === 'locked' || (override === 'unlocked' && !natural),
-      accuracy: a.accuracy,
-      lessons: a.lessons,
-      strokes: a.strokes,
       masteredAt: at,
+      score: scoreOf(m, toleranceMs),
+      raw: rawScore(m, toleranceMs),
+      ...m,
     };
   });
 }
@@ -126,25 +189,25 @@ export function elementStates(p: Progress, bpm: number, lessons: number): Elemen
 export const openElements = (states: ElementInfo[]): string[] => states.filter((s) => s.state !== 'locked').map((s) => s.id);
 
 /**
- * The skill lessons are built around: the weakest one that is open but not mastered. A skill
- * with too few strokes to judge counts as weakest, so a newly opened one comes first; once it is
+ * The skill lessons are built around: of the open skills not yet mastered, one with too few bars
+ * to judge comes first (so a newly opened one), then the one furthest from mastery. Once it is
  * mastered, an older one that has slipped takes over. Null when everything open is mastered.
  */
 export function focusOf(states: ElementInfo[]): string | null {
-  const rank = (s: ElementInfo) => (s.strokes < MIN_STROKES || s.accuracy === null ? -1 : s.accuracy);
+  const rank = (s: ElementInfo) => s.score ?? Infinity;
   let best: ElementInfo | null = null;
   for (const s of states) {
     if (s.state !== 'unlocked') continue;
-    if (!best || rank(s) < rank(best)) best = s;
+    if (!best || rank(s) > rank(best)) best = s;
   }
   return best?.id ?? null;
 }
 
 /** Remember which elements have been earned at this tempo, so they stay open. */
-export function keepOpened(p: Progress, bpm: number, lessons: number): Progress {
+export function keepOpened(p: Progress, bpm: number, toleranceMs: number): Progress {
   const opened = { ...p.opened };
   let changed = false;
-  elementStates(p, bpm, lessons).forEach((s, i) => {
+  elementStates(p, bpm, toleranceMs).forEach((s, i) => {
     if (i < INITIAL_ELEMENTS || s.state === 'locked' || s.manual || (opened[s.id] ?? 0) >= bpm) return;
     opened[s.id] = bpm;
     changed = true;
@@ -152,14 +215,12 @@ export function keepOpened(p: Progress, bpm: number, lessons: number): Progress 
   return changed ? { ...p, opened } : p;
 }
 
-/** How often each open element should come up: weak and untried ones most. */
+/** How often each open element should come up: the furthest from mastery most, unjudged ones a lot, mastered ones still now and then. */
 export function elementWeights(states: ElementInfo[]): Record<string, number> {
   const out: Record<string, number> = {};
-  const frontier = states.findLast((s) => s.state === 'unlocked')?.id;
   for (const s of states) {
     if (s.state === 'locked') continue;
-    const base = s.accuracy === null ? 3.5 : 0.4 + 4 * (1 - s.accuracy);
-    out[s.id] = base + (s.id === frontier ? 1 : 0);
+    out[s.id] = s.score === null ? 2 : Math.max(s.score, 0.3);
   }
   return out;
 }
@@ -173,19 +234,59 @@ export function toggleOverride(p: Progress, id: string, info: ElementInfo): Prog
   return { ...p, overrides };
 }
 
-export function applyLesson(p: Progress, bpm: number, tallies: Record<string, Tally>, record: LessonRecord): Progress {
+/** The whole lesson's timing: the sum and count of every stroke's offset. */
+export interface LessonTiming {
+  offSum: number;
+  offCount: number;
+}
+
+/** Blend one lesson into a skill. Its timing is measured against the lesson's other strokes. */
+export function updateStat(old: SkillStat | undefined, t: Tally, lesson: LessonTiming, toleranceMs: number): SkillStat {
+  const s: SkillStat = old ? { ...old } : { off: 0, sq: 0, tw: 0, err: 0, ew: 0, bars: 0, mastered: false };
+  if (!t.bars) return s;
+  const step = ALPHA * Math.min(1, t.bars / FULL_STEP_BARS);
+  const others = lesson.offCount - t.m;
+  if (t.m > 0 && others > 0) {
+    const base = (lesson.offSum - t.off) / others;
+    const mean = t.off / t.m - base;
+    const meanSq = t.sq / t.m - 2 * base * (t.off / t.m) + base * base;
+    s.off = step * mean + (1 - step) * s.off;
+    s.sq = step * meanSq + (1 - step) * s.sq;
+    s.tw = step + (1 - step) * s.tw;
+  }
+  s.err = step * (t.errBars / t.bars) + (1 - step) * s.err;
+  s.ew = step + (1 - step) * s.ew;
+  s.bars += t.bars;
+  s.mastered = judge(s, toleranceMs);
+  return s;
+}
+
+export function applyLesson(p: Progress, bpm: number, tallies: Record<string, Tally>, lesson: LessonTiming, record: LessonRecord, toleranceMs: number): Progress {
   const elements = { ...p.elements };
   for (const [id, t] of Object.entries(tallies)) {
     const byTempo = { ...(elements[id] ?? {}) };
-    const old = byTempo[bpm] ?? { recent: [], n: 0, ok: 0 };
-    byTempo[bpm] = {
-      recent: [...old.recent, { n: t.n, ok: t.ok, off: t.off, m: t.m }].slice(-RECENT_LESSONS),
-      n: old.n + t.n,
-      ok: old.ok + t.ok,
-    };
+    byTempo[bpm] = updateStat(statAt(p, id, bpm, toleranceMs), t, lesson, toleranceMs);
     elements[id] = byTempo;
   }
   return { ...p, elements, history: [...p.history, record].slice(-HISTORY_LIMIT) };
+}
+
+/** Lessons in a row, up to the latest, without a bar with a mistake. */
+export function streak(p: Progress): number {
+  let n = 0;
+  for (let i = p.history.length - 1; i >= 0 && p.history[i]!.failed === 0; i--) n++;
+  return n;
+}
+
+/** The longest such run in the saved history. */
+export function bestStreak(p: Progress): number {
+  let best = 0;
+  let run = 0;
+  for (const h of p.history) {
+    run = h.failed === 0 ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
 }
 
 export const todayKey = (at = Date.now()): string => {
