@@ -246,4 +246,10 @@ export const bn: Dict = {
   'Erase all progress? Your settings and kit setup are kept.': 'সব অগ্রগতি মুছবেন? আপনার সেটিংস ও কিট সেটআপ থেকে যাবে।',
   'Progress erased.': 'অগ্রগতি মুছে ফেলা হয়েছে।',
   'Reset progress': 'অগ্রগতি রিসেট করুন',
+  'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
+    'Firefox শুধু সেই কিটই খুঁজে পায় যা এটি চালুর আগে লাগানো ছিল। কিট লাগানো বা খোলার পর Firefox আবার চালু করুন।',
+  'Firefox needs a restart to find a newly plugged-in kit': 'নতুন লাগানো কিট খুঁজতে Firefox আবার চালু করতে হবে',
+  'Flash on every click': 'প্রতিটি ক্লিকে ঝলক',
+  'For when the click is hard to hear over your drums. The timing check flashes too.':
+    'ড্রামের আওয়াজে ক্লিক শোনা কঠিন হলে কাজে আসে। টাইমিং পরীক্ষাতেও ঝলক দেখা যাবে।',
 };

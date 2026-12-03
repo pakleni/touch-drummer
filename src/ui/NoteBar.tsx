@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { INSTRUMENT_NAMES, type Instrument } from '../core/music.ts';
-import { hits, keyFor } from '../input/input.ts';
+import { hits, isFirefox, keyFor } from '../input/input.ts';
 import { t, tx } from '../i18n/index.ts';
 import { useStore } from '../store.ts';
 import { useMidi } from './useMidi.ts';
@@ -96,6 +96,7 @@ export function NoteBar() {
             <span><strong>{button(settings.padNext)}</strong> {t('next lesson')}</span>
             <span><strong>{button(settings.padListen)}</strong> {t('listen')}</span>
             {keyboard && <span>{t('No kit found, so the keyboard plays the drums')}</span>}
+            {keyboard && isFirefox && <span>{t('Firefox needs a restart to find a newly plugged-in kit')}</span>}
           </>
         )}
       </p>

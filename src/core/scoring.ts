@@ -103,7 +103,9 @@ function windows(times: number[]): number {
 
 export interface BarGrade {
   results: Result[];
-  /** True when every stroke was hit (a missed stroke fails the bar). */
+  /** Hits in this bar that no stroke asked for. */
+  extras: Hit[];
+  /** True when every stroke was hit and nothing extra was played. */
   passed: boolean;
   /** False while some strokes can still be played. */
   complete: boolean;
@@ -112,7 +114,9 @@ export interface BarGrade {
 /**
  * Grade one attempt at a bar. `now` is the time, in ms from the start of the bar,
  * up to which the player has had a chance to play; later strokes stay pending.
- * A stroke may be hit up to the end of the bar, but no later.
+ * A stroke may be hit up to the end of the bar, but no later. A hit inside the bar that no
+ * stroke asked for is an extra, and fails the bar too. The hi-hat foot is let off in bars
+ * that don't write it, since many players keep time with it anyway.
  */
 export function gradeBar(bar: Bar, hits: Hit[], bpm: number, o: GradeOptions = DEFAULT_GRADE, now = Infinity): BarGrade {
   const end = barMs(bpm);
@@ -164,10 +168,17 @@ export function gradeBar(bar: Bar, hits: Hit[], bpm: number, o: GradeOptions = D
     }
   }
 
+  const pedalWritten = expected.some((e) => e.note.inst === 'pedal');
+  // Each hit belongs to the bar it falls in, so one extra is never counted twice. Just before
+  // the barline it is most likely the next bar's first stroke played early, so it is left to that bar.
+  const extras = sorted.filter(
+    (h) => !used.has(h) && h.time >= 0 && h.time < end - MAX_WINDOW_MS && h.time <= now && (pedalWritten || h.inst !== 'pedal'),
+  );
   const pending = results.some((r) => r.grade === 'pending');
   return {
     results,
-    passed: !pending && results.every((r) => r.grade === 'good' || r.grade === 'off'),
+    extras,
+    passed: !pending && !extras.length && results.every((r) => r.grade === 'good' || r.grade === 'off'),
     complete: !pending,
   };
 }

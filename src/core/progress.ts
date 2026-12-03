@@ -43,6 +43,8 @@ export interface Progress {
   elements: Record<string, Record<string, TempoStat>>;
   /** Elements unlocked or locked by hand. */
   overrides: Record<string, 'unlocked' | 'locked'>;
+  /** The fastest tempo each element has been earned at. It stays open there and at every slower tempo. */
+  opened: Record<string, number>;
   history: LessonRecord[];
   /** Seconds played on one date, for the daily goal. */
   daily: { date: string; seconds: number };
@@ -52,6 +54,7 @@ export const newProgress = (): Progress => ({
   tempo: 60,
   elements: {},
   overrides: {},
+  opened: {},
   history: [],
   daily: { date: '', seconds: 0 },
 });
@@ -90,14 +93,15 @@ export function masteredAt(p: Progress, id: string, bpm: number, lessons: number
 
 /**
  * Where every element stands at a tempo. The first three are always open. Each later one
- * opens when everything before it is mastered at this tempo or a faster one, so raising the
- * tempo closes the later ones again until they are earned there. Nothing is forgotten.
+ * opens when everything before it is mastered at this tempo or a faster one, and once earned
+ * it stays open even if an earlier one slips. Raising the tempo closes the later ones again
+ * until they are earned there. Nothing is forgotten.
  */
 export function elementStates(p: Progress, bpm: number, lessons: number): ElementInfo[] {
   let earned = true;
   return ELEMENTS.map((e, i) => {
     const override = p.overrides[e.id];
-    const natural = i < INITIAL_ELEMENTS || earned;
+    const natural = i < INITIAL_ELEMENTS || earned || (p.opened?.[e.id] ?? 0) >= bpm;
     const at = masteredAt(p, e.id, bpm, lessons);
     const mastered = at !== null;
     const open = override === 'locked' ? false : override === 'unlocked' ? true : natural;
@@ -117,6 +121,18 @@ export function elementStates(p: Progress, bpm: number, lessons: number): Elemen
 }
 
 export const openElements = (states: ElementInfo[]): string[] => states.filter((s) => s.state !== 'locked').map((s) => s.id);
+
+/** Remember which elements have been earned at this tempo, so they stay open. */
+export function keepOpened(p: Progress, bpm: number, lessons: number): Progress {
+  const opened = { ...p.opened };
+  let changed = false;
+  elementStates(p, bpm, lessons).forEach((s, i) => {
+    if (i < INITIAL_ELEMENTS || s.state === 'locked' || s.manual || (opened[s.id] ?? 0) >= bpm) return;
+    opened[s.id] = bpm;
+    changed = true;
+  });
+  return changed ? { ...p, opened } : p;
+}
 
 /** How often each open element should come up: weak and untried ones most. */
 export function elementWeights(states: ElementInfo[]): Record<string, number> {

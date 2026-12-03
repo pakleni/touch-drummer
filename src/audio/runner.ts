@@ -27,6 +27,8 @@ export interface RunnerState {
   attempts: number[];
   /** The latest attempt at each bar. */
   results: Record<number, Result[]>;
+  /** Hits no stroke asked for, per bar. */
+  extras: Record<number, Hit[]>;
   failedAttempts: number;
 }
 
@@ -104,6 +106,7 @@ export class Runner {
       status: [...this.flow.status],
       attempts: [...this.flow.attempts],
       results: {},
+      extras: {},
       failedAttempts: 0,
     };
   }
@@ -212,11 +215,14 @@ export class Runner {
         this.scoredAt = now;
         const grade = gradeBar(this.flow.bars[this.index]!, this.relative(this.slot), this.cfg.bpm, this.cfg.grade, pos - this.cfg.latencyMs - this.slot * this.slotMs);
         this.state.results[this.index] = grade.results;
+        this.state.extras[this.index] = grade.extras;
         this.emit();
       }
       const into = pos - this.slot * this.slotMs;
-      // Between the end of a bar and the verdict, hold the playhead at the barline.
-      this.onFrame(this.index, into >= this.slotMs ? BAR : (into / this.slotMs) * BAR);
+      // The bar is judged a moment after it ends; meanwhile the playhead already moves on.
+      const last = this.index + 1 >= this.flow.bars.length;
+      if (into < this.slotMs) this.onFrame(this.index, (into / this.slotMs) * BAR);
+      else this.onFrame(last ? this.index : this.index + 1, last ? BAR : ((into - this.slotMs) / this.slotMs) * BAR);
     }
     this.raf = requestAnimationFrame(this.frame);
   };
@@ -243,8 +249,11 @@ export class Runner {
           this.offCount++;
         }
       }
+      // An extra hit counts against the lesson's accuracy, though not against any one skill.
+      this.strokes += grade.extras.length;
       tally(grade.results, this.tallies);
       this.state.results[this.index] = grade.results;
+      this.state.extras[this.index] = grade.extras;
     }
     const was = this.index;
     this.flow.complete(passed);
@@ -258,9 +267,14 @@ export class Runner {
       return;
     }
     // Going back over a bar clears its old marks.
-    for (let k = this.flow.pointer; k <= was; k++) if (this.flow.status[k] === 'todo') delete this.state.results[k];
+    for (let k = this.flow.pointer; k <= was; k++) {
+      if (this.flow.status[k] !== 'todo') continue;
+      delete this.state.results[k];
+      delete this.state.extras[k];
+    }
     this.index = this.flow.pointer;
     delete this.state.results[this.index];
+    delete this.state.extras[this.index];
     this.state.pointer = this.index;
     this.slot++;
     this.emit();

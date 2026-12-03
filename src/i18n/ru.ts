@@ -266,4 +266,10 @@ export const ru: Dict = {
   'Erase all progress? Your settings and kit setup are kept.': 'Стереть весь прогресс? Настройки и установка сохранятся.',
   'Progress erased.': 'Прогресс стёрт.',
   'Reset progress': 'Сбросить прогресс',
+  'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
+    'Firefox видит только установку, подключённую до его запуска. После подключения или отключения установки перезапустите Firefox.',
+  'Firefox needs a restart to find a newly plugged-in kit': 'Чтобы увидеть только что подключённую установку, Firefox нужно перезапустить',
+  'Flash on every click': 'Вспышка на каждый щелчок',
+  'For when the click is hard to hear over your drums. The timing check flashes too.':
+    'Когда щелчок плохо слышно за барабанами. Проверка задержки тоже мигает.',
 };

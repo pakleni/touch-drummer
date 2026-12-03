@@ -247,4 +247,10 @@ export const ur: Dict = {
   'Erase all progress? Your settings and kit setup are kept.': 'کیا ساری پیش رفت مٹا دیں؟ آپ کی ترتیبات اور کٹ سیٹ اپ برقرار رہیں گے۔',
   'Progress erased.': 'پیش رفت مٹا دی گئی۔',
   'Reset progress': 'پیش رفت ری سیٹ کریں',
+  'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
+    'Firefox صرف وہی کٹ ڈھونڈ پاتا ہے جو اس کے کھلنے سے پہلے لگی ہو۔ کٹ لگانے یا نکالنے کے بعد Firefox دوبارہ شروع کریں۔',
+  'Firefox needs a restart to find a newly plugged-in kit': 'نئی لگائی گئی کٹ ڈھونڈنے کے لیے Firefox کو دوبارہ شروع کرنا ہوگا',
+  'Flash on every click': 'ہر کلک پر جھلک',
+  'For when the click is hard to hear over your drums. The timing check flashes too.':
+    'جب ڈرم کی آواز میں کلک سننا مشکل ہو۔ ٹائمنگ جانچ میں بھی جھلک دکھے گی۔',
 };

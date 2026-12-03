@@ -61,7 +61,7 @@ const setTempo = async (page, bpm) => {
 /**
  * Start a lesson with `start()`, then play it back by following the plan. `slots` lists which bar
  * is played in each bar-long slot (so a repeated bar appears twice), `skip` drops notes to make
- * mistakes, and `late` is how far behind the click the "kit" is.
+ * mistakes ('first' drops a bar's first note, which every bar has), and `late` is how far behind the click the "kit" is.
  */
 async function play(page, { start, bpm, slots, skip = {}, late = 0, shot }) {
   await page.evaluate(() => (window.__waiting = true));
@@ -80,7 +80,8 @@ async function play(page, { start, bpm, slots, skip = {}, late = 0, shot }) {
       const origin = stamp.performanceTime + (when - stamp.contextTime) * 1000 + 4 * beat;
       order.forEach((bar, slot) => {
         for (const n of plan[bar]) {
-          if ((skip[slot] ?? []).includes(`${n.tick}:${n.inst}`)) continue;
+          const s = skip[slot];
+          if (s === 'first' ? n === plan[bar][0] : (s ?? []).includes(`${n.tick}:${n.inst}`)) continue;
           const velocity = n.dyn === 'ghost' ? 30 : n.dyn === 'accent' ? 115 : 80;
           const times = [];
           for (let g = n.grace; g >= 1; g--) times.push(-35 * g);
@@ -138,7 +139,7 @@ try {
   const two = await play(page, {
     start: () => hitPad(page, 'kick'),
     bpm: 150,
-    skip: { 2: ['24:kick'] },
+    skip: { 2: 'first' },
   });
   assert.equal(two.mistakes, 1, 'one bar had a mistake');
   assert.equal(two.plan.length, 8, 'no bar was added or repeated');
@@ -204,7 +205,7 @@ try {
       await page.keyboard.press('Enter');
     },
     bpm: 150,
-    skip: { 1: [`0:hihat`] },
+    skip: { 1: 'first' },
   });
   assert.equal(enter.mistakes, 1);
   assert.match(await page.getByTestId('results').textContent(), /8\s*bars at 150 BPM/);

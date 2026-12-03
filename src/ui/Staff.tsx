@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { BarStatus } from '../core/flow.ts';
-import { BAR, type Bar, type Instrument } from '../core/music.ts';
+import { BAR, type Bar, barMs, type Instrument, PPQ } from '../core/music.ts';
 import { spellBar } from '../core/notation.ts';
-import type { Result } from '../core/scoring.ts';
+import type { Hit, Result } from '../core/scoring.ts';
 import { t } from '../i18n/index.ts';
 
 type VF = typeof import('vexflow');
@@ -20,6 +20,22 @@ const KEYS: Record<Instrument, string> = {
   kick: 'f/4',
   pedal: 'd/4/x2',
 };
+/** Height of a pad's position on the staff, from the top of its row. The top line is F5, lines 10 apart. */
+function padY(inst: Instrument): number {
+  const [letter, octave] = KEYS[inst].split('/') as [string, string];
+  const steps = 'cdefgab'.indexOf(letter) + Number(octave) * 7;
+  return STAVE_Y + 40 + (3 + 5 * 7 - steps) * 5;
+}
+
+/** Where a tick falls across a drawn bar. */
+function xAt(anchors: { tick: number; x: number }[], tick: number): number {
+  let i = anchors.findLastIndex((p) => p.tick <= tick);
+  if (i < 0) i = 0;
+  const from = anchors[i]!;
+  const to = anchors[i + 1];
+  return to && to.tick > from.tick ? from.x + ((to.x - from.x) * (tick - from.tick)) / (to.tick - from.tick) : from.x;
+}
+
 const STAFF_ORDER: Instrument[] = ['pedal', 'kick', 'floor', 'snare', 'tom2', 'tom1', 'ride', 'hihat', 'openhat', 'crash'];
 
 const ROW_H = 118;
@@ -79,6 +95,7 @@ function draw(vf: VF, host: HTMLDivElement, shown: { index: number; bar: Bar }[]
     const beams: InstanceType<VF['Beam']>[] = [];
     const tuplets: InstanceType<VF['Tuplet']>[] = [];
     const placed: { tick: number; note: InstanceType<VF['StaveNote']>; chord: Bar['notes'] }[] = [];
+    const timeline: { tick: number; note: InstanceType<VF['StaveNote']> }[] = [];
 
     const tickables = spellBar(bar.notes, 0).flatMap((group) => {
       const staveNotes = group.symbols.map((symbol) => {
@@ -113,6 +130,7 @@ function draw(vf: VF, host: HTMLDivElement, shown: { index: number; bar: Bar }[]
           staveNote.addModifier(new Annotation('o').setVerticalJustification(Annotation.VerticalJustify.TOP), 0);
         }
         if (!rest) placed.push({ tick: symbol.tick, note: staveNote, chord });
+        timeline.push({ tick: symbol.tick, note: staveNote });
         return staveNote;
       });
       if (group.triplet) tuplets.push(new Tuplet(staveNotes, { numNotes: 3, notesOccupied: 2 }));
@@ -131,15 +149,30 @@ function draw(vf: VF, host: HTMLDivElement, shown: { index: number; bar: Bar }[]
     }
     for (const tuplet of tuplets) tuplet.setContext(context).draw();
 
-    const anchors = [{ tick: 0, x: stave.getNoteStartX() }];
-    for (const { tick, note, chord } of placed) {
-      const nx = note.getAbsoluteX() + 5;
-      if (tick > 0) anchors.push({ tick, x: nx });
-      const ys = note.getYs();
-      chord.forEach((n, i) => geometry.markers.push({ key: `${index}:${n.tick}:${n.inst}`, x: nx, y: ys[i]! }));
+    // The playhead runs from symbol to symbol, rests included, so it keeps pace with the notation.
+    const anchors: { tick: number; x: number }[] = [];
+    for (const { tick, note } of timeline) {
+      if (anchors.at(-1)?.tick === tick) continue;
+      anchors.push({ tick, x: note.getAbsoluteX() + 5 });
     }
-    anchors.push({ tick: BAR, x: x + w - 6 });
+    if (anchors[0]?.tick !== 0) anchors.unshift({ tick: 0, x: stave.getNoteStartX() });
+    for (const { note, chord } of placed) {
+      const ys = note.getYs();
+      chord.forEach((n, i) => geometry.markers.push({ key: `${index}:${n.tick}:${n.inst}`, x: note.getAbsoluteX() + 5, y: ys[i]! }));
+    }
     geometry.bars.push({ index, x, w, row, anchors });
+  });
+  // A bar ends where the next one's first symbol is, so the playhead crosses the barline without
+  // slowing down. At the end of a line it carries on at the bar's own pace, up to the barline.
+  geometry.bars.forEach((b, k) => {
+    const next = geometry.bars[k + 1];
+    const last = b.anchors.at(-1)!;
+    if (next && next.row === b.row) b.anchors.push({ tick: BAR, x: next.anchors[0]!.x });
+    else {
+      const first = b.anchors[0]!;
+      const pace = last.tick > first.tick ? (last.x - first.x) / (last.tick - first.tick) : (b.w - 20) / BAR;
+      b.anchors.push({ tick: BAR, x: Math.min(b.x + b.w - 2, last.x + pace * (BAR - last.tick)) });
+    }
   });
   const svg = host.querySelector('svg');
   // VexFlow sizes the host to the unscaled notation; the page shows it scaled down.
@@ -160,16 +193,22 @@ export interface StaffProps {
   pointer: number;
   status: BarStatus[];
   results: Record<number, Result[]>;
+  /** Hits no stroke asked for, per bar, drawn as crosses. */
+  extras: Record<number, Hit[]>;
+  bpm: number;
   playing: boolean;
+  /** Flash the bar being played on every beat. */
+  flash: boolean;
   /** The staff registers a function here that moves its playhead. */
   playhead: { current: ((bar: number, tick: number | null) => void) | null };
 }
 
 /** The whole lesson, four bars to a line on a wide screen. A phone shows the bar being played and the three after it. */
-export function Staff({ bars, pointer, status, results, playing, playhead }: StaffProps) {
+export function Staff({ bars, pointer, status, results, extras, bpm, playing, flash, playhead }: StaffProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const line = useRef<SVGLineElement>(null);
+  const beat = useRef<SVGRectElement>(null);
   const geometry = useRef<Geometry | null>(null);
   const [layout, setLayout] = useState<Geometry | null>(null);
   const [width, setWidth] = useState(0);
@@ -225,23 +264,29 @@ export function Staff({ bars, pointer, status, results, playing, playhead }: Sta
     playhead.current = (bar, tick) => {
       const g = geometry.current;
       const el = line.current;
-      if (!g || !el) return;
+      const lit = beat.current;
+      if (!g || !el || !lit) return;
       const b = g.bars.find((x) => x.index === bar);
       if (!b || tick === null) {
         el.style.display = 'none';
+        lit.style.display = 'none';
         return;
       }
-      const a = b.anchors;
-      let i = a.findLastIndex((p) => p.tick <= tick);
-      if (i < 0) i = 0;
-      const from = a[i]!;
-      const to = a[i + 1];
-      const x = to && to.tick > from.tick ? from.x + ((to.x - from.x) * (tick - from.tick)) / (to.tick - from.tick) : from.x;
+      const x = xAt(b.anchors, tick);
+      const top = b.row * ROW_H + STAVE_Y;
       el.style.display = '';
       el.setAttribute('x1', String(x));
       el.setAttribute('x2', String(x));
-      el.setAttribute('y1', String(b.row * ROW_H + STAVE_Y - 20));
-      el.setAttribute('y2', String(b.row * ROW_H + STAVE_Y + 70));
+      el.setAttribute('y1', String(top - 20));
+      el.setAttribute('y2', String(top + 70));
+      // The first fifth of every beat, the first one brighter.
+      const on = flash && tick % PPQ < PPQ * 0.2;
+      lit.style.display = on ? '' : 'none';
+      if (!on) return;
+      lit.classList.toggle('downbeat', tick < PPQ);
+      lit.setAttribute('x', String(b.x));
+      lit.setAttribute('y', String(top - 16));
+      lit.setAttribute('width', String(b.w));
     };
     return () => {
       playhead.current = null;
@@ -276,6 +321,14 @@ export function Staff({ bars, pointer, status, results, playing, playhead }: Sta
               if (!r || r.grade === 'pending') return null;
               return <circle key={m.key} class={`mark ${r.grade}`} cx={m.x} cy={m.y} r={9} />;
             })}
+            {layout.bars.flatMap((b) =>
+              (extras[b.index] ?? []).map((h) => {
+                const x = xAt(b.anchors, (h.time / barMs(bpm)) * BAR);
+                const y = b.row * ROW_H + padY(h.inst);
+                return <path key={`x${b.index}:${h.id ?? h.time}`} class="mark extra" d={`M${x - 6} ${y - 6}L${x + 6} ${y + 6}M${x + 6} ${y - 6}L${x - 6} ${y + 6}`} />;
+              }),
+            )}
+            <rect ref={beat} class="beat-flash" height={98} rx={6} style={{ display: 'none' }} />
             <line ref={line} class="playhead" style={{ display: 'none' }} />
           </svg>
         )}

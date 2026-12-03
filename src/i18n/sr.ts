@@ -263,4 +263,10 @@ export const sr: Dict = {
   'Erase all progress? Your settings and kit setup are kept.': 'Obrisati sav napredak? Podešavanja i bubnjevi ostaju sačuvani.',
   'Progress erased.': 'Napredak je obrisan.',
   'Reset progress': 'Obriši napredak',
+  'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
+    'Firefox pronalazi samo bubnjeve koji su bili povezani pre nego što je pokrenut. Kad povežeš ili isključiš bubnjeve, ponovo pokreni Firefox.',
+  'Firefox needs a restart to find a newly plugged-in kit': 'Firefox mora ponovo da se pokrene da bi pronašao tek povezane bubnjeve',
+  'Flash on every click': 'Bljesak na svaki klik',
+  'For when the click is hard to hear over your drums. The timing check flashes too.':
+    'Kad se klik teško čuje od bubnjeva. Provera kašnjenja takođe bljeska.',
 };

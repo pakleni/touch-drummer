@@ -3,7 +3,7 @@ import { audio } from '../audio/engine.ts';
 import { Runner, type RunnerState } from '../audio/runner.ts';
 import { type Plan, planLesson } from '../core/generator.ts';
 import { INSTRUMENT_NAMES, type Phrase } from '../core/music.ts';
-import { applyLesson, elementStates, elementWeights, type LessonRecord, openElements } from '../core/progress.ts';
+import { applyLesson, elementStates, elementWeights, keepOpened, type LessonRecord, openElements } from '../core/progress.ts';
 import { randomSeed } from '../core/rng.ts';
 import { rich, t, tx } from '../i18n/index.ts';
 import { hits as padHits, keyFor } from '../input/input.ts';
@@ -71,7 +71,7 @@ export function Practice() {
         seconds: summary.seconds,
         elements: Object.fromEntries(Object.entries(summary.tallies).map(([id, t]) => [id, { n: t.n, ok: t.ok }])),
       };
-      store.progress((p) => applyLesson(p, bpm, summary.tallies, record));
+      store.progress((p) => keepOpened(applyLesson(keepOpened(p, bpm, X), bpm, summary.tallies, record), bpm, X));
       recordPracticeTime(summary.seconds);
     }
     const after = elementStates(store.get().progress, bpm, X);
@@ -214,7 +214,10 @@ export function Practice() {
               pointer={snap?.pointer ?? 0}
               status={snap?.status ?? []}
               results={snap?.results ?? {}}
+              extras={snap?.extras ?? {}}
+              bpm={progress.tempo}
               playing={running && snap!.phase === 'playing'}
+              flash={settings.visualClick}
               playhead={playhead}
             />
             {snap?.phase === 'countin' && snap.count !== null && <div class="count-in" aria-live="assertive">{snap.count}</div>}
