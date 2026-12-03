@@ -3,7 +3,7 @@ import { audio } from '../audio/engine.ts';
 import { Runner, type RunnerState } from '../audio/runner.ts';
 import { type Plan, planLesson } from '../core/generator.ts';
 import { INSTRUMENT_NAMES, type Phrase } from '../core/music.ts';
-import { applyLesson, elementStates, elementWeights, keepOpened, type LessonRecord, openElements } from '../core/progress.ts';
+import { applyLesson, elementStates, elementWeights, focusOf, keepOpened, type LessonRecord, openElements } from '../core/progress.ts';
 import { randomSeed } from '../core/rng.ts';
 import { rich, t, tx } from '../i18n/index.ts';
 import { hits as padHits, keyFor } from '../input/input.ts';
@@ -24,6 +24,7 @@ function makePlan(): Plan {
   return planLesson({
     unlocked: openElements(states),
     weights: elementWeights(states),
+    focus: focusOf(states),
     bars: settings.lessonBars,
     preferMusical: settings.preferMusical,
     seed: randomSeed(),

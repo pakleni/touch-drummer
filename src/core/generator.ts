@@ -301,6 +301,8 @@ export interface PlanOptions {
   bars: number;
   preferMusical: boolean;
   seed: number;
+  /** In at least every other bar, starting with the first. */
+  focus?: string | null;
 }
 
 export interface Plan {
@@ -311,28 +313,48 @@ export interface Plan {
 
 const BASE = PHRASES.find((p) => p[0]!.source === 'basic-1')!;
 
-/** Choose the bars of a lesson: a mix of the open elements, leaning on the weak ones. */
-export function planLesson({ unlocked, weights, bars, preferMusical, seed }: PlanOptions): Plan {
+/**
+ * Choose the bars of a lesson: a mix of the open elements, leaning on the weak ones. With a focus,
+ * it is in the first bar and never two bars in a row are without it, so it fills at least half.
+ */
+export function planLesson({ unlocked, weights, bars, preferMusical, seed, focus: wanted }: PlanOptions): Plan {
   const rng = makeRng(seed);
   const open = new Set(unlocked);
   const ids = ELEMENTS.map((e) => e.id).filter((id) => open.has(id));
   const weight = (id: string) => weights[id] ?? 1;
-  const focus = [...ids].sort((a, b) => weight(b) - weight(a))[0] ?? 'hat8';
+  const focus = wanted && open.has(wanted) ? wanted : null;
   const units: Phrase[] = [];
   let left = bars;
   let last: Phrase | undefined;
   let guard = 0;
+  // Bars since the focus was last played; starting at 1 puts it in the first bar.
+  let since = 1;
+  const after = (p: Phrase): number | null => {
+    let s = since;
+    for (const bar of p) {
+      if (!focus || barElements(bar).has(focus)) s = 0;
+      else if (++s > 1) return null;
+    }
+    return s;
+  };
+  const add = (p: Phrase) => {
+    units.push(p);
+    left -= p.length;
+    since = after(p) ?? since + p.length;
+    last = p;
+  };
+  // Late in the search, or where the focus can't fit (a two-bar fill with one bar left), let the rule go.
+  const strict = () => guard < bars * 15 && !(focus === 'fill' && left < 2);
 
   while (left > 0 && guard++ < bars * 20) {
     // Repeating a bar now and then lets a pattern settle, as in real practice.
-    if (last && last.length <= left && rng() < 0.3) {
-      units.push(last);
-      left -= last.length;
+    if (last && last.length <= left && rng() < 0.3 && (!strict() || after(last) !== null)) {
+      add(last);
       continue;
     }
     const candidates = ids.filter((id) => id !== 'fill' || left >= 2);
     if (!candidates.length) break;
-    const target = pick(rng, candidates, weight);
+    const target = focus && since >= 1 && strict() ? focus : pick(rng, candidates, weight);
     let phrase: Phrase | null = null;
 
     if (preferMusical) {
@@ -341,7 +363,8 @@ export function planLesson({ unlocked, weights, bars, preferMusical, seed }: Pla
           p.length <= left &&
           p !== last &&
           p.every((bar) => bar.notes.every((n) => n.els.length && n.els.every((e) => open.has(e)))) &&
-          p.some((bar) => barElements(bar).has(target)),
+          p.some((bar) => barElements(bar).has(target)) &&
+          (!strict() || after(p) !== null),
       );
       if (fits.length) phrase = pick(rng, fits, (p) => p.reduce((sum, bar) => sum + [...barElements(bar)].reduce((s, e) => s + weight(e), 0), 0));
     }
@@ -352,15 +375,13 @@ export function planLesson({ unlocked, weights, bars, preferMusical, seed }: Pla
         phrase = bar ? [bar] : null;
       }
     }
-    if (!phrase) continue;
-    units.push(phrase);
-    last = phrase;
-    left -= phrase.length;
+    if (!phrase || (strict() && after(phrase) === null)) continue;
+    add(phrase);
   }
   // Never hand back an empty lesson, even if every element has been locked by hand.
   while (left > 0) {
     units.push(BASE);
     left -= BASE.length;
   }
-  return { units, focus };
+  return { units, focus: focus ?? [...ids].sort((a, b) => weight(b) - weight(a))[0] ?? 'hat8' };
 }

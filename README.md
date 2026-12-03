@@ -27,6 +27,10 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
   tempo or a faster one. When everything open is mastered, the next skill opens, and it stays open even if
   an earlier one slips. Raising the tempo closes the later ones again until they are earned there;
   lowering it keeps them. Stats are kept per skill and per tempo.
+- **Focus:** every lesson is built around one skill: the weakest one that is open but not yet mastered.
+  A newly opened skill comes first; once it is mastered, an older one that has slipped below 80% takes
+  over. The focus is in the first bar and never missing from two bars in a row, so at least half the
+  lesson; the other bars lean on weak skills.
 - **Skill tiles:** hover a skill on the practice page for its accuracy, a chart of recent lessons and what is
   left to master it. Locked skills can be opened by hand from there or from the Stats page.
 - **Bars:** *prefer musical bars* (on by default) uses hand-written grooves first and generates bars only to
