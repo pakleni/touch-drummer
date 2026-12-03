@@ -135,6 +135,31 @@ test('lessons only use unlocked elements and lean on the weak one', () => {
   assert.ok(withTarget >= 55, `kick-and appeared in only ${withTarget} of 60 lessons`);
 });
 
+test('the focus is in the first bar and never missing from two bars in a row', () => {
+  const weights = Object.fromEntries(ELEMENTS.map((e) => [e.id, 1]));
+  let broken = 0;
+  let lessons = 0;
+  for (const el of ELEMENTS.slice(INITIAL_ELEMENTS)) {
+    const unlocked = [...upTo(el.id)];
+    for (const bars of [8, 12, 16]) {
+      for (let seed = 0; seed < 8; seed++) {
+        const plan = planLesson({ unlocked, weights, bars, preferMusical: seed % 2 === 0, seed, focus: el.id });
+        const flat = plan.units.flat();
+        assert.equal(flat.length, bars);
+        assert.equal(plan.focus, el.id);
+        const has = flat.map((bar) => barElements(bar).has(el.id));
+        lessons++;
+        if (!has[0] || has.some((h, i) => !h && i > 0 && !has[i - 1]) || has.filter(Boolean).length * 2 < bars) {
+          // A two-bar fill can't fit into the last bar, so that one bar may go without.
+          if (el.id === 'fill' && has.slice(0, -1).every((h, i) => h || has[i - 1] || has[i + 1])) continue;
+          broken++;
+        }
+      }
+    }
+  }
+  assert.equal(broken, 0, `${broken} of ${lessons} lessons broke the rule`);
+});
+
 test('lessons are reproducible and survive every element being locked', () => {
   const weights = { hat8: 1 };
   const a = planLesson({ unlocked: ['hat8', 'kick13', 'snare24'], weights, bars: 8, preferMusical: true, seed: 5 });

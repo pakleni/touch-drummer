@@ -69,6 +69,8 @@ export interface ElementInfo {
   /** Accuracy over the latest lessons at this tempo, or null if there are none. */
   accuracy: number | null;
   lessons: number;
+  /** Strokes of it over those lessons. */
+  strokes: number;
   /** The tempo it was mastered at: this one, or a faster one. Null if not mastered. */
   masteredAt: number | null;
 }
@@ -115,12 +117,28 @@ export function elementStates(p: Progress, bpm: number, lessons: number): Elemen
       manual: override === 'locked' || (override === 'unlocked' && !natural),
       accuracy: a.accuracy,
       lessons: a.lessons,
+      strokes: a.strokes,
       masteredAt: at,
     };
   });
 }
 
 export const openElements = (states: ElementInfo[]): string[] => states.filter((s) => s.state !== 'locked').map((s) => s.id);
+
+/**
+ * The skill lessons are built around: the weakest one that is open but not mastered. A skill
+ * with too few strokes to judge counts as weakest, so a newly opened one comes first; once it is
+ * mastered, an older one that has slipped takes over. Null when everything open is mastered.
+ */
+export function focusOf(states: ElementInfo[]): string | null {
+  const rank = (s: ElementInfo) => (s.strokes < MIN_STROKES || s.accuracy === null ? -1 : s.accuracy);
+  let best: ElementInfo | null = null;
+  for (const s of states) {
+    if (s.state !== 'unlocked') continue;
+    if (!best || rank(s) < rank(best)) best = s;
+  }
+  return best?.id ?? null;
+}
 
 /** Remember which elements have been earned at this tempo, so they stay open. */
 export function keepOpened(p: Progress, bpm: number, lessons: number): Progress {

@@ -6,6 +6,7 @@ import {
   addPlayTime,
   applyLesson,
   elementStates,
+  focusOf,
   keepOpened,
   elementWeights,
   type LessonRecord,
@@ -159,4 +160,17 @@ test('an earned element stays open when an earlier one slips', () => {
   assert.equal(state(p, 100, 'kick-and').state, 'unlocked', 'but what it opened stays open');
   assert.equal(state(p, 80, 'kick-and').state, 'unlocked', 'at slower tempos too');
   assert.equal(state(p, 120, 'kick-and').state, 'locked', 'not at faster ones');
+});
+
+test('the focus is the newest skill until mastered, then whichever has slipped', () => {
+  let p = keepOpened(master(newProgress(), 100, ids(3)), 100, X);
+  assert.equal(focusOf(elementStates(p, 100, X)), 'kick-and', 'new and unplayed');
+  p = keepOpened(lesson(p, 100, { 'kick-and': 0.5 }, 5), 100, X);
+  assert.equal(focusOf(elementStates(p, 100, X)), 'kick-and', 'too few strokes to judge');
+  p = keepOpened(master(p, 100, ['kick-and']), 100, X);
+  assert.equal(focusOf(elementStates(p, 100, X)), 'crash1', 'the next one opened, and is new');
+  for (let i = 0; i < X; i++) p = keepOpened(lesson(p, 100, { crash1: 0.9, snare24: 0.7 }), 100, X);
+  assert.equal(state(p, 100, 'crash1').state, 'mastered');
+  assert.equal(focusOf(elementStates(p, 100, X)), 'snare24', 'then the one that slipped');
+  assert.equal(focusOf(elementStates(master(p, 100, ids(21)), 100, X)), null);
 });
