@@ -275,6 +275,55 @@ try {
   await keys.screenshot({ path: SHOTS + '09-keyboard.png', fullPage: true });
   step('without a kit the note bar shows the keys, and the keyboard starts and stops lessons');
 
+  // ---- Keys can be remapped -----------------------------------------------------------------
+  await keys.getByRole('link', { name: 'Settings' }).click();
+  await keys.getByText('Advanced').click();
+  const kickRow = keys.getByTestId('keys').getByRole('row', { name: /Kick/ });
+  // F moves from snare to kick, and Space, which would also click a button, can be learned.
+  for (const [row, key] of [[kickRow, 'f'], [keys.getByTestId('keys').getByRole('row', { name: /Snare/ }), 'Space']]) {
+    await row.getByRole('button', { name: 'Learn' }).click();
+    await keys.keyboard.press(key);
+  }
+  assert.equal((await saved(keys)).keyMap.KeyF, 'kick');
+  assert.equal((await saved(keys)).keyMap.Space, 'snare');
+  await kickRow.getByRole('button', { name: 'Learn' }).waitFor();
+  await keys.reload();
+  assert.equal((await saved(keys)).keyMap.KeyF, 'kick');
+  step('keyboard keys can be remapped, and the choice is kept');
+
+  // ---- Switching between two kits and the keyboard ------------------------------------------
+  const multi = await newPage({}, () => {
+    const kits = ['A', 'B'].map((n) => ({ id: n, name: `Kit ${n}`, state: 'connected', onmidimessage: null }));
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map(kits.map((k) => [k.id, k])), onstatechange: null });
+    window.__from = (i) => kits[i].onmidimessage?.({ data: [0x99, 49, 90], timeStamp: performance.now() });
+  });
+  await multi.goto(`${url}#settings`);
+  const device = multi.getByTestId('device');
+    const pick = (id) => multi.locator('label.field', { hasText: 'Listen to' }).locator('select').selectOption(id);
+  const monitor = async () => multi.getByTestId('monitor').textContent();
+  await multi.getByText('Advanced').click();
+  await device.getByText('Kit A +1').waitFor();
+  await pick('B');
+  await multi.evaluate(() => window.__from(0));
+  assert.match(await monitor(), /Hit a pad/, 'the kit not chosen is ignored');
+  await multi.evaluate(() => window.__from(1));
+  await multi.getByText(/Last hit: Crash · note 49/).waitFor();
+  await device.click();
+  // The clicked choice keeps focus; the keys must play all the same.
+  await multi.keyboard.press('f');
+  await multi.getByText(/Last hit: Snare \(keyboard\)/).waitFor();
+  await multi.evaluate(() => window.__from(1));
+  await multi.waitForTimeout(100);
+  assert.match(await monitor(), /\(keyboard\)/, 'kits are ignored while the keyboard is chosen');
+  await device.click();
+  assert.equal((await saved(multi)).settings.midiInput, 'B', 'switching back returns to the kit chosen before');
+  await multi.evaluate(() => window.__from(1));
+  await multi.getByText(/note 49/).waitFor();
+  await multi.screenshot({ path: SHOTS + '13-devices-narrow.png' });
+  await multi.setViewportSize({ width: 1600, height: 900 });
+  await multi.screenshot({ path: SHOTS + '14-devices-wide.png' });
+  step('the switcher picks one kit, all kits or the keyboard');
+
   // ---- Data saved by the first version still opens -----------------------------------------
   const old = await newPage({}, () => {
     navigator.requestMIDIAccess = async () => ({ inputs: new Map(), onstatechange: null });

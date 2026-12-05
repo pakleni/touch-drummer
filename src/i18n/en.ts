@@ -282,4 +282,9 @@ export const en = {
   'Mastery at {bpm} BPM': 'Mastery at {bpm} BPM',
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.',
+  'Keyboard keys': 'Keyboard keys',
+  'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.',
+  'Remove key {key}': 'Remove key {key}',
+  'Press a key…': 'Press a key…',
+  'Restore default keys': 'Restore default keys',
 };

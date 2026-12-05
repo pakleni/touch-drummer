@@ -6,7 +6,7 @@ import { INSTRUMENT_NAMES, type Phrase } from '../core/music.ts';
 import { applyLesson, elementStates, elementWeights, focusOf, keepOpened, type LessonRecord, MAX_BPM, openElements, streak } from '../core/progress.ts';
 import { randomSeed } from '../core/rng.ts';
 import { rich, t, tx } from '../i18n/index.ts';
-import { hits as padHits, keyFor } from '../input/input.ts';
+import { hits as padHits, keyFor, kitsInUse } from '../input/input.ts';
 import { recordPracticeTime, store, useStore } from '../store.ts';
 import { Calibration } from './Calibration.tsx';
 import { Metrics } from './Metrics.tsx';
@@ -34,7 +34,7 @@ function makePlan(): Plan {
 export function Practice() {
   const { progress, settings } = useStore();
   const midi = useMidi();
-  const kit = midi.inputs.length > 0;
+  const kit = kitsInUse(midi).length > 0;
   const [plan, setPlan] = useState<Plan>(makePlan);
   const [snap, setSnap] = useState<RunnerState | null>(null);
   const [result, setResult] = useState<LessonResult | null>(null);
@@ -150,12 +150,12 @@ export function Practice() {
         const s = store.get().settings;
         if (!h.inst || runner.current || starting.current) return;
         if (performance.now() - endedAt.current < PAD_GUARD_MS) return;
-        if (s.calibration === 'none' && midi.inputs.length > 0) return;
+        if (s.calibration === 'none' && kit) return;
         if (h.inst === s.padListen) act.current.listen();
         else if (h.inst === s.padNext) act.current.next();
         else if (h.inst === s.padRetry) act.current.replay();
       }),
-    [midi.inputs.length],
+    [kit],
   );
 
   useEffect(() => {

@@ -278,4 +278,9 @@ export const sr: Dict = {
   'Mastery at {bpm} BPM': 'Savladanost na {bpm} BPM',
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'Tajming se meri u odnosu na ostatak gruva. Veština je savladana kad se pojavi u dovoljno taktova i sve tri mere su u granicama.',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'Koliko blizu klika se računa kao precizno. Time se određuje i koliko je teško savladati veštinu: u proseku mora ostati u četvrtini toga, a udarci u polovini.',
+  'Keyboard keys': 'Tasteri na tastaturi',
+  'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'Kada bubnjevi nisu povezani, svira se na tastaturi. Da dodaš taster, klikni Nauči, pa pritisni taster.',
+  'Remove key {key}': 'Ukloni taster {key}',
+  'Press a key…': 'Pritisni taster…',
+  'Restore default keys': 'Vrati podrazumevane tastere',
 };

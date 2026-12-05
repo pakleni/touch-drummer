@@ -135,6 +135,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 2rem 0 3rem; min-width: 0; }
 .device:hover { color: var(--ink); }
 .device i { width: 8px; height: 8px; border-radius: 50%; background: var(--axis); }
 .device.on i { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 22%, transparent); }
+button.device, button.device:hover:not(:disabled) { background: none; border-width: 0 0 1px; border-radius: 0; padding: 0 0 0.4rem; font-weight: 400; }
 .tools { display: flex; justify-content: center; gap: 0.25rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border); }
 .tool { display: grid; place-items: center; width: 2rem; height: 1.8rem; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--label); cursor: pointer; }
 .tool:hover:not(:disabled) { background: var(--sunken); color: var(--ink); }
@@ -362,7 +363,7 @@ td.weak { color: var(--off); font-weight: 600; }
   .links { order: 0; }
   .links { flex-direction: row; gap: 0.15rem; }
   .links a { border: 0; border-radius: 6px; padding: 0.3rem 0.6rem; }
-  .device { margin-inline-start: auto; border: 0; padding: 0; }
+  .device, button.device, button.device:hover:not(:disabled) { margin-inline-start: auto; border: 0; padding: 0; }
   .tools { order: 1; border: 0; padding: 0; }
   .source { order: 2; }
   main { padding-top: 1.25rem; }

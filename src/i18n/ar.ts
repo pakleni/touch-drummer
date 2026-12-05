@@ -269,4 +269,9 @@ export const ar: Dict = {
   'Mastery at {bpm} BPM': 'الإتقان عند {bpm} BPM',
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'يُقاس التوقيت مقارنةً ببقية الإيقاع. تُتقَن المهارة حين تظهر في عدد كافٍ من المازورات وتكون المقاييس الثلاثة ضمن حدودها.',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'مدى القرب من النقرة الذي يُعدّ دقيقًا. ويحدد أيضًا صعوبة الإتقان: يجب أن يبقى متوسط المهارة ضمن ربعه، وضرباتها ضمن نصفه.',
+  'Keyboard keys': 'مفاتيح لوحة المفاتيح',
+  'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'تعزف لوحة المفاتيح الطبول عند عدم توصيل طقم. لإضافة مفتاح، اضغط «تعلّم» ثم المفتاح.',
+  'Remove key {key}': 'إزالة المفتاح {key}',
+  'Press a key…': 'اضغط مفتاحًا…',
+  'Restore default keys': 'استعادة المفاتيح الافتراضية',
 };

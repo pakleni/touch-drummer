@@ -1,4 +1,5 @@
 import { audio } from '../audio/engine.ts';
+import { keyLabel } from '../core/keymap.ts';
 import { parseNoteOn } from '../core/midimap.ts';
 import type { Instrument } from '../core/music.ts';
 import { store } from '../store.ts';
@@ -20,25 +21,20 @@ export interface MidiState {
   inputs: { id: string; name: string }[];
 }
 
-/** The keyboard plays the drums when no kit is connected. */
-export const KEYMAP: Record<string, Instrument> = {
-  Space: 'kick',
-  KeyF: 'snare',
-  KeyJ: 'hihat',
-  KeyK: 'openhat',
-  KeyB: 'pedal',
-  KeyE: 'tom1',
-  KeyD: 'tom2',
-  KeyC: 'floor',
-  KeyI: 'crash',
-  KeyO: 'ride',
-};
+/** Letters as the user's layout prints them. Only Chromium browsers can say. */
+let layout: Map<string, string> | undefined;
+void (globalThis.navigator as { keyboard?: { getLayoutMap(): Promise<Map<string, string>> } } | undefined)?.keyboard
+  ?.getLayoutMap()
+  .then((map) => (layout = map))
+  .catch(() => {});
 
-export const keyFor = (inst: Instrument): string | undefined =>
-  Object.entries(KEYMAP)
-    .find(([, i]) => i === inst)?.[0]
-    .replace('Key', '')
-    .replace('Space', 'Space');
+export const keyName = (code: string): string => keyLabel(code, layout);
+
+/** The first key that plays a drum, by name. */
+export const keyFor = (inst: Instrument): string | undefined => {
+  const code = Object.entries(store.get().keyMap).find(([, i]) => i === inst)?.[0];
+  return code === undefined ? undefined : keyName(code);
+};
 
 type Listener<T> = (value: T) => void;
 
@@ -84,6 +80,7 @@ const eventTime = (stamp: number) => {
 };
 
 function onMidi(event: MIDIMessageEvent) {
+  if (store.get().settings.midiInput === KEYBOARD) return;
   const on = parseNoteOn(event.data);
   if (!on) return;
   dispatch({
@@ -94,6 +91,24 @@ function onMidi(event: MIDIMessageEvent) {
     source: 'midi',
   });
 }
+
+/** The saved choice that means "play on the keyboard, even though a kit is connected". */
+export const KEYBOARD = 'keyboard';
+
+export function chooseDevice(midiInput: string) {
+  const before = store.get().settings.midiInput;
+  // Going to the keyboard remembers the kit, so that switching back returns to it.
+  store.settings(midiInput === KEYBOARD && before !== KEYBOARD ? { midiInput, lastKit: before } : { midiInput });
+  attachInputs();
+}
+
+/** The kits being played: none when there are none, or when the keyboard was chosen instead. */
+export const kitsInUse = (state: MidiState = midiState): MidiState['inputs'] => {
+  const wanted = store.get().settings.midiInput;
+  if (wanted === KEYBOARD) return [];
+  const chosen = state.inputs.filter((i) => i.id === wanted);
+  return chosen.length ? chosen : state.inputs;
+};
 
 export function attachInputs() {
   if (!access) return;
@@ -130,15 +145,16 @@ export async function connectMidi() {
 /** Firefox only lists MIDI devices that were plugged in when it started. */
 export const isFirefox = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent);
 
-/** True when the keyboard stands in for a kit. */
-export const keyboardActive = (): boolean => midiState.inputs.length === 0;
+/** True when the keyboard plays the drums. */
+export const keyboardActive = (): boolean => kitsInUse().length === 0;
 
 export function listenToKeyboard() {
   window.addEventListener('keydown', (e) => {
-    const inst = KEYMAP[e.code];
+    const inst = store.get().keyMap[e.code];
     if (!inst || !keyboardActive() || e.metaKey || e.ctrlKey) return;
     const target = e.target as HTMLElement;
-    if (target.closest('input, select, textarea')) return;
+    // A radio button takes only the arrows, so the keys go on playing while one has focus.
+    if (target.closest('input:not([type=radio]), select, textarea')) return;
     e.preventDefault();
     if (e.repeat) return;
     void audio.resume();
