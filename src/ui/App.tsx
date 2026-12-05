@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { type Key, LANGUAGES, lang, t } from '../i18n/index.ts';
 import { store, useStore } from '../store.ts';
+import { chooseDevice, KEYBOARD, kitsInUse } from '../input/input.ts';
 import { NavIcon } from './icons.tsx';
 import { Practice } from './Practice.tsx';
 import { Settings } from './Settings.tsx';
@@ -44,7 +45,7 @@ function useFullscreen() {
   return { on, toggle, supported: document.fullscreenEnabled };
 }
 
-/** Light/dark and fullscreen, as small icon buttons under the device. */
+/** Light/dark, fullscreen and language, as small icon buttons under the device. */
 function Tools() {
   const { settings } = useStore();
   const full = useFullscreen();
@@ -92,7 +93,10 @@ export function App() {
     document.title = `Touchdrummer: ${pageName}`;
   }, [pageName]);
   const midi = useMidi();
-  const kit = midi.inputs[0];
+  const kits = kitsInUse(midi);
+  const kit = kits[0];
+  const deviceName = kit ? `${kit.name}${kits.length > 1 ? ` +${kits.length - 1}` : ''}` : t('Keyboard');
+  const { lastKit, midiInput } = store.get().settings;
   return (
     <div class="shell">
       <main>
@@ -102,10 +106,18 @@ export function App() {
       </main>
       <nav class="nav">
         <a class="brand" href="#practice">touch<span>drummer</span></a>
-        <a class={`device ${kit ? 'on' : ''}`} href="#settings" data-testid="device" title={t(kit ? 'Drum kit connected' : 'No kit found: the keyboard plays the drums')}>
-          <i />
-          <span class="device-name">{kit ? kit.name : t('Keyboard')}</span>
-        </a>
+        {midi.inputs.length ? (
+          // With a kit connected, a click changes between it and the keyboard.
+          <button type="button" class={`device ${kit ? 'on' : ''}`} data-testid="device" title={t('Listen to')} onClick={() => chooseDevice(midiInput === KEYBOARD ? lastKit : KEYBOARD)}>
+            <i />
+            <span class="device-name">{deviceName}</span>
+          </button>
+        ) : (
+          <a class="device" href="#settings" data-testid="device" title={t('No kit found: the keyboard plays the drums')}>
+            <i />
+            <span class="device-name">{deviceName}</span>
+          </a>
+        )}
         <Tools />
         <div class="links">
           {PAGES.map(([id, name]) => (

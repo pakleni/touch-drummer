@@ -280,4 +280,9 @@ export const ru: Dict = {
   'Mastery at {bpm} BPM': 'Освоение на {bpm} BPM',
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'Время измеряется относительно остального грува. Навык освоен, когда он прозвучал в достаточном числе тактов и все три показателя в пределах нормы.',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'Насколько близко к щелчку удар считается точным. Это же задаёт сложность освоения: в среднем навык должен укладываться в четверть этого допуска, а удары — в половину.',
+  'Keyboard keys': 'Клавиши клавиатуры',
+  'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'Когда установка не подключена, на барабанах играет клавиатура. Чтобы добавить клавишу, нажмите «Запомнить», затем саму клавишу.',
+  'Remove key {key}': 'Убрать клавишу {key}',
+  'Press a key…': 'Нажмите клавишу…',
+  'Restore default keys': 'Вернуть клавиши по умолчанию',
 };

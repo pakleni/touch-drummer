@@ -270,4 +270,9 @@ export const pt: Dict = {
   'Mastery at {bpm} BPM': 'Domínio a {bpm} BPM',
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'O tempo é medido em relação ao resto do groove. Uma habilidade é dominada quando aparece em compassos suficientes e as três medidas estão dentro dos limites.',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'Quão perto do clique conta como preciso. Também define a dificuldade do domínio: a média de uma habilidade deve ficar dentro de um quarto disso, e as batidas dentro da metade.',
+  'Keyboard keys': 'Teclas do teclado',
+  'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'Sem bateria conectada, o teclado toca a bateria. Para adicionar uma tecla, clique em Aprender e depois pressione a tecla.',
+  'Remove key {key}': 'Remover a tecla {key}',
+  'Press a key…': 'Pressione uma tecla…',
+  'Restore default keys': 'Restaurar teclas padrão',
 };

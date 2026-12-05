@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { INSTRUMENT_NAMES, type Instrument } from '../core/music.ts';
-import { hits, isFirefox, keyFor } from '../input/input.ts';
+import { hits, isFirefox, keyFor, kitsInUse } from '../input/input.ts';
 import { t, tx } from '../i18n/index.ts';
 import { useStore } from '../store.ts';
 import { useMidi } from './useMidi.ts';
@@ -28,7 +28,8 @@ const NOTICE_MS = 4000;
 export function NoteBar() {
   const { settings } = useStore();
   const midi = useMidi();
-  const keyboard = midi.inputs.length === 0;
+  const keyboard = kitsInUse(midi).length === 0;
+  const noKit = midi.inputs.length === 0;
   const [lit, setLit] = useState<Instrument[]>([]);
   const [notice, setNotice] = useState('');
   const timers = useRef(new Set<number>());
@@ -95,8 +96,8 @@ export function NoteBar() {
             <span><strong>{button(settings.padRetry)}</strong> {t('replay')}</span>
             <span><strong>{button(settings.padNext)}</strong> {t('next lesson')}</span>
             <span><strong>{button(settings.padListen)}</strong> {t('listen')}</span>
-            {keyboard && <span>{t('No kit found, so the keyboard plays the drums')}</span>}
-            {keyboard && isFirefox && <span>{t('Firefox needs a restart to find a newly plugged-in kit')}</span>}
+            {noKit && <span>{t('No kit found, so the keyboard plays the drums')}</span>}
+            {noKit && isFirefox && <span>{t('Firefox needs a restart to find a newly plugged-in kit')}</span>}
           </>
         )}
       </p>

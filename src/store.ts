@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
+import { defaultKeyMap, type KeyMap } from './core/keymap.ts';
 import { defaultNoteMap, type NoteMap } from './core/midimap.ts';
 import type { Instrument } from './core/music.ts';
 import { addPlayTime, newProgress, type Progress } from './core/progress.ts';
 
 export interface Settings {
   midiInput: string;
+  /** What `midiInput` was before the keyboard was chosen. */
+  lastKit: string;
   latencyMs: number;
   /** One-time timing check: not done, done, or skipped. */
   calibration: 'none' | 'done' | 'skipped';
@@ -36,6 +39,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   midiInput: '',
+  lastKit: '',
   latencyMs: 0,
   calibration: 'none',
   lessonBars: 8,
@@ -62,6 +66,7 @@ export interface State {
   version: 3;
   settings: Settings;
   noteMap: NoteMap;
+  keyMap: KeyMap;
   progress: Progress;
 }
 
@@ -71,12 +76,13 @@ export const initialState = (): State => ({
   version: 3,
   settings: { ...DEFAULT_SETTINGS },
   noteMap: defaultNoteMap(),
+  keyMap: defaultKeyMap(),
   progress: newProgress(),
 });
 
 /** Accept saved or imported data, filling in anything missing. Throws if it isn't ours. */
 export function reviveState(data: unknown): State {
-  const d = data as { version?: number; settings?: Partial<Settings> & { calibrated?: boolean; lessonsToMaster?: number }; noteMap?: NoteMap; progress?: Partial<Progress> } | null;
+  const d = data as { version?: number; settings?: Partial<Settings> & { calibrated?: boolean; lessonsToMaster?: number }; noteMap?: NoteMap; keyMap?: KeyMap; progress?: Partial<Progress> } | null;
   if (!d || typeof d !== 'object' || ![1, 2, 3].includes(d.version!)) throw new Error('Not a touch-drummer save file');
   const base = initialState();
   if (d.version === 1) {
@@ -99,7 +105,7 @@ export function reviveState(data: unknown): State {
   // Version 2 measured skills by accuracy over the last few lessons. Those numbers don't carry over,
   // so skills are measured afresh; everything else, opened skills included, is kept.
   if (d.version === 2) progress.elements = {};
-  return { version: 3, settings: { ...base.settings, ...settings }, noteMap: d.noteMap ?? base.noteMap, progress };
+  return { version: 3, settings: { ...base.settings, ...settings }, noteMap: d.noteMap ?? base.noteMap, keyMap: d.keyMap ?? base.keyMap, progress };
 }
 
 function load(): State {

@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { audio } from '../audio/engine.ts';
+import { defaultKeyMap, isBindable } from '../core/keymap.ts';
 import { defaultNoteMap } from '../core/midimap.ts';
 import { INSTRUMENT_NAMES, INSTRUMENTS, type Instrument } from '../core/music.ts';
 import { newProgress } from '../core/progress.ts';
-import { attachInputs, connectMidi, hits, isFirefox, type PadHit } from '../input/input.ts';
+import { connectMidi, hits, isFirefox, keyName, type PadHit } from '../input/input.ts';
 import { reviveState, type Settings as Values, store, useStore } from '../store.ts';
 import { rich, t, tn, tx } from '../i18n/index.ts';
 import { Calibration } from './Calibration.tsx';
 import { Field, Toggle } from './common.tsx';
+import { DeviceSelect } from './DeviceSelect.tsx';
 import { useMidi } from './useMidi.ts';
 
 type NumberKey = { [K in keyof Values]: Values[K] extends number ? K : never }[keyof Values];
@@ -166,6 +168,78 @@ function Mapping() {
   );
 }
 
+function Keys() {
+  const { keyMap } = useStore();
+  const [learning, setLearning] = useState<Instrument | null>(null);
+
+  // A layout effect, so that no key can get in between the button changing and the listening starting.
+  useLayoutEffect(() => {
+    if (!learning) return;
+    // Caught on the way down, so the key neither plays a drum nor works the page.
+    const learn = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey) return;
+      if (e.code === 'Escape' || e.code === 'Tab') return setLearning(null);
+      if (!isBindable(e.code)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      store.set({ keyMap: { ...store.get().keyMap, [e.code]: learning } });
+      setLearning(null);
+    };
+    window.addEventListener('keydown', learn, true);
+    return () => window.removeEventListener('keydown', learn, true);
+  }, [learning]);
+
+  const codesFor = (inst: Instrument) => Object.keys(keyMap).filter((code) => keyMap[code] === inst);
+
+  return (
+    <>
+      <h3>{t('Keyboard keys')}</h3>
+      <p class="muted small">{t('The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.')}</p>
+      <table data-testid="keys">
+        <tbody>
+          {INSTRUMENTS.map((inst) => (
+            <tr key={inst}>
+              <td>{tx(INSTRUMENT_NAMES[inst])}</td>
+              <td>
+                {codesFor(inst).map((code) => (
+                  <button
+                    type="button"
+                    key={code}
+                    class="note-chip"
+                    title={t('Remove key {key}', { key: keyName(code) })}
+                    onClick={() => {
+                      const next = { ...keyMap };
+                      delete next[code];
+                      store.set({ keyMap: next });
+                    }}
+                  >
+                    {keyName(code)} ×
+                  </button>
+                ))}
+                {!codesFor(inst).length && <span class="muted">{t('none')}</span>}
+              </td>
+              <td>
+                <button
+                  type="button"
+                  aria-pressed={learning === inst}
+                  onClick={(e) => {
+                    // A focused button would take Space as a click.
+                    e.currentTarget.blur();
+                    setLearning(learning === inst ? null : inst);
+                  }}
+                >
+                  {t(learning === inst ? 'Press a key…' : 'Learn')}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button type="button" onClick={() => store.set({ keyMap: defaultKeyMap() })}>{t('Restore default keys')}</button>
+    </>
+  );
+}
+
 function Kit() {
   const { settings } = useStore();
   const midi = useMidi();
@@ -190,20 +264,9 @@ function Kit() {
         </p>
       )}
       <div class="row">
-        {midi.inputs.length > 1 && (
+        {connected && (
           <Field label={t('Listen to')}>
-            <select
-              value={settings.midiInput}
-              onChange={(e) => {
-                store.settings({ midiInput: e.currentTarget.value });
-                attachInputs();
-              }}
-            >
-              <option value="">{t('All devices')}</option>
-              {midi.inputs.map((i) => (
-                <option key={i.id} value={i.id}>{i.name}</option>
-              ))}
-            </select>
+            <DeviceSelect midi={midi} />
           </Field>
         )}
         {!connected && midi.status !== 'unsupported' && <button type="button" onClick={() => void connectMidi()}>{t('Look again')}</button>}
@@ -246,6 +309,7 @@ function Advanced() {
         onChange={(monitorMidi) => store.settings({ monitorMidi })}
       />
       <Mapping />
+      <Keys />
     </details>
   );
 }

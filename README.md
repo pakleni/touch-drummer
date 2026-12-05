@@ -60,7 +60,18 @@ flams/drags · linear · double bass.
 
 The drums are the controls. Between lessons: **snare** replays the lesson, **kick** starts the next one and
 **high tom** lets you listen to it first (all three can be changed in Settings). On the keyboard (no kit) the
-keys of those pads do the same: F, Space and E. Enter also starts a lesson and Esc stops one.
+keys of those pads do the same: F, Space and A. Enter also starts a lesson and Esc stops one.
+
+The keyboard sits on the home row, with kick on Space:
+
+| A | S | D | F | G | H, J | K | L | ; |
+|---|---|---|---|---|------|---|---|---|
+| high tom | mid tom | floor tom | snare | hi-hat foot | hi-hat | open hi-hat | ride | crash |
+
+With a kit connected, click its name under the logo to change to the keyboard, and again to change back. With several kits, pick
+one, or all of them, under Settings → Kit and timing. The same choice is under Settings → Kit and timing.
+
+Hold Shift for an accent or Alt for a ghost note. To change keys, use Settings → Advanced → Keyboard keys.
 
 The bar being played flashes on every click, brighter on the first beat, for when the click is hard to hear
 over the drums. The timing check flashes too. Turn it off under Settings → Lessons.
