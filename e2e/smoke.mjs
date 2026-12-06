@@ -76,8 +76,15 @@ async function play(page, { start, bpm, slots, skip = {}, late = 0, shot }) {
   const plan = await readPlan(page);
   const order = slots ? slots(plan.length) : plan.map((_, i) => i);
   const countIn = 4 * (60000 / bpm);
-  // Read the output clock a little into the count-in, once the audio device has settled.
-  await page.waitForTimeout(Math.min(1100, countIn - 450));
+  // Read the output clock late in the count-in, and only once it agrees with the context's own clock. A new
+  // page's audio device can take seconds to start, and until then the output timestamp is nonsense.
+  await page.waitForFunction((lead) => {
+    const { when, ctx } = window.__first;
+    const stamp = ctx.getOutputTimestamp();
+    const exact = stamp.performanceTime + (when - stamp.contextTime) * 1000;
+    const rough = performance.now() + (when - ctx.currentTime + (ctx.outputLatency || 0)) * 1000;
+    return ctx.currentTime >= when + lead && stamp.performanceTime > 0 && Math.abs(exact - rough) < 100;
+  }, (2.5 * 60) / bpm);
   await page.evaluate(
     ({ plan, order, skip, late, bpm, PAD }) => {
       const { when, ctx } = window.__first;
