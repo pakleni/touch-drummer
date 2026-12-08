@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 
-type Glyph = 'hihat' | 'crash' | 'ride' | 'snare' | 'tom' | 'kick' | 'pedal' | 'fill' | 'linear' | 'dbass';
+type Glyph = 'hihat' | 'crash' | 'ride' | 'snare' | 'tom' | 'kick' | 'pedal' | 'fill' | 'linear';
 
 const stand = <path d="M12 12v9M8.5 21h7" />;
 
@@ -66,14 +66,6 @@ const GLYPHS: Record<Glyph, JSX.Element> = {
       <circle cx="19.5" cy="16" r="2.2" fill="currentColor" />
     </>
   ),
-  dbass: (
-    <>
-      <circle cx="7" cy="12" r="5.2" />
-      <circle cx="17" cy="12" r="5.2" />
-      <circle cx="7" cy="12" r="1.6" fill="currentColor" />
-      <circle cx="17" cy="12" r="1.6" fill="currentColor" />
-    </>
-  ),
 };
 
 /** Each element as a piece of the kit plus the notation mark that sets it apart. */
@@ -98,7 +90,6 @@ const ELEMENT_ICONS: Record<string, { glyph: Glyph; mark?: string }> = {
   trip: { glyph: 'snare', mark: '3' },
   flam: { glyph: 'snare', mark: '♪' },
   linear: { glyph: 'linear' },
-  dbass: { glyph: 'dbass' },
 };
 
 export function ElementIcon({ id }: { id: string }) {

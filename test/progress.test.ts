@@ -198,7 +198,7 @@ test('the focus is an unjudged skill first, then the one furthest from mastery',
   assert.equal(focusOf(elementStates(p, 100, TOL)), 'snare-and', 'a newly opened one still comes first');
   p = master(p, 100, ['snare-and']);
   assert.equal(focusOf(elementStates(p, 100, TOL)), 'snare24', 'then the one that slipped');
-  assert.equal(focusOf(elementStates(master(newProgress(), 100, ids(21)), 100, TOL)), null, 'nothing left');
+  assert.equal(focusOf(elementStates(master(newProgress(), 100, ids(20)), 100, TOL)), null, 'nothing left');
 });
 
 test('weak skills come up most, unjudged ones a lot, mastered ones still sometimes', () => {

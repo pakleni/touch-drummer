@@ -1,4 +1,4 @@
-import { type Bar, FEET, type Instrument, PPQ, TOMS } from './music.ts';
+import { type Bar, FEET, type Instrument, type Note, PPQ, TOMS } from './music.ts';
 
 export interface Element {
   id: string;
@@ -8,27 +8,26 @@ export interface Element {
 
 /** The curriculum, in unlock order. The first three are open from the start. */
 export const ELEMENTS: Element[] = [
-  { id: 'hat8', name: 'Hi-hat 8ths', hint: 'Closed hi-hat on every eighth note.' },
-  { id: 'kick13', name: 'Kick on 1 & 3', hint: 'Kick on the beat.' },
-  { id: 'snare24', name: 'Snare on 2 & 4', hint: 'The backbeat.' },
-  { id: 'kick-and', name: 'Kick on the "&"', hint: 'Kick between the beats.' },
-  { id: 'crash1', name: 'Crash on 1', hint: 'Crash together with the kick on beat 1.' },
-  { id: 'snare-and', name: 'Snare on the "&"', hint: 'Snare between the beats.' },
-  { id: 'hat16', name: 'Hi-hat 16ths', hint: 'Four hi-hat notes per beat.' },
-  { id: 'kick-ea', name: 'Kick on "e" / "a"', hint: 'Kick on the sixteenths between the beats.' },
-  { id: 'snare16', name: 'Snare 16th runs', hint: 'Fast snare notes, four to a beat.' },
-  { id: 'toms', name: 'Toms', hint: 'Move around the toms.' },
-  { id: 'fill', name: 'Fills resolving to crash', hint: 'Fill, then land crash and kick on 1.' },
-  { id: 'open', name: 'Open hi-hat', hint: 'Let the hi-hat ring.' },
-  { id: 'ride', name: 'Ride / bell', hint: 'Keep time on the ride.' },
-  { id: 'ghost', name: 'Ghost notes', hint: 'Very quiet snare notes.' },
-  { id: 'accent', name: 'Accents', hint: 'Louder notes among softer ones.' },
-  { id: 'pedal', name: 'Hi-hat foot', hint: 'Play the hi-hat pedal.' },
-  { id: 'dkick', name: 'Double kick', hint: 'Two quick kicks in a row.' },
-  { id: 'trip', name: 'Triplets / shuffle', hint: 'Three notes per beat.' },
-  { id: 'flam', name: 'Flams / drags', hint: 'Grace notes before the main stroke.' },
-  { id: 'linear', name: 'Linear', hint: 'Never two limbs at the same moment.' },
-  { id: 'dbass', name: 'Double bass', hint: 'Runs of fast kicks.' },
+  { id: 'hat8', name: 'Hi-hat 8ths', hint: 'Keep even eighth notes with your right hand, your left foot holding the hi-hat shut.' },
+  { id: 'kick13', name: 'Kick on 1 & 3', hint: 'Play the kick on beats 1 and 3, landing exactly with the hi-hat.' },
+  { id: 'snare24', name: 'Snare on 2 & 4', hint: 'Your left hand plays the snare on 2 and 4 while the right keeps the hi-hat going.' },
+  { id: 'kick-and', name: 'Kick on the "&"', hint: 'Place the kick halfway between two beats, exactly with the hi-hat\'s "and" stroke.' },
+  { id: 'crash1', name: 'Crash on 1', hint: 'Hit the crash and kick together on 1, then go straight back to the hi-hat.' },
+  { id: 'snare-and', name: 'Snare on the "&"', hint: "Let your left hand answer between the beats without disturbing the right hand's pulse." },
+  { id: 'hat16', name: 'Hi-hat 16ths', hint: 'Alternate your hands, right-left, and let the right drop to the snare on 2 and 4.' },
+  { id: 'kick-ea', name: 'Kick on "e" / "a"', hint: 'Count "1 e and a" aloud and place the kick exactly on the "e" or the "a".' },
+  { id: 'snare16', name: 'Snare 16th runs', hint: 'Alternate right-left on the snare and leave the cymbal out until the run is over.' },
+  { id: 'toms', name: 'Toms', hint: 'Move to the next drum early and keep your hands alternating, right hand first.' },
+  { id: 'fill', name: 'Fills resolving to crash', hint: 'Keep the tempo through the fill and land the crash and kick together on the next 1.' },
+  { id: 'open', name: 'Open hi-hat', hint: 'Lift your left foot to let the hi-hat ring, and close it again on the next hi-hat note.' },
+  { id: 'ride', name: 'Ride / bell', hint: 'Move your right hand to the ride and keep the same even pulse you had on the hi-hat.' },
+  { id: 'ghost', name: 'Ghost notes', hint: 'Drop the stick from just above the head, so ghost notes stay far quieter than the backbeat.' },
+  { id: 'accent', name: 'Accents', hint: 'Lift the stick higher for accents and keep every other stroke low.' },
+  { id: 'pedal', name: 'Hi-hat foot', hint: 'Close the hi-hat crisply with your left foot and keep it steady under your hands.' },
+  { id: 'dkick', name: 'Kick doubles', hint: 'Play both notes with one foot, letting the beater rebound and pushing again at once.' },
+  { id: 'trip', name: 'Triplets / shuffle', hint: 'Count "1-trip-let" on every beat, and for a shuffle leave out the middle note.' },
+  { id: 'flam', name: 'Flams / drags', hint: 'Hold one stick low and the other high and drop them together, so the quiet note lands just first.' },
+  { id: 'linear', name: 'Linear', hint: 'Only one limb plays at a time, so hear it as a single line passed between hands and feet.' },
 ];
 
 export const ELEMENT_IDS = ELEMENTS.map((e) => e.id);
@@ -123,7 +122,6 @@ export function tagBar(bar: Bar, { resolve = false } = {}): void {
     if (n.inst === 'kick' && n.tick < fillAt) {
       const run = kickRun(n.tick);
       if (run === 2) e.add('dkick');
-      else if (run >= 3) e.add('dbass');
     }
     if (linear) e.add('linear');
     if (resolve && n.inst === 'crash' && n.tick === 0) e.add('fill');
@@ -133,6 +131,22 @@ export function tagBar(bar: Bar, { resolve = false } = {}): void {
 
 export function barElements(bar: Bar): Set<string> {
   return new Set(bar.notes.flatMap((n) => n.els));
+}
+
+const CYMBALS: Instrument[] = ['hihat', 'openhat', 'ride', 'crash'];
+const isDrum = (n: Note) => n.inst === 'snare' || TOMS.includes(n.inst);
+
+/**
+ * Cymbal strokes no hand is free for. In a run of three or more sixteenths on the drums both hands
+ * are on the drums. Where the time is kept in sixteenths both hands share it, so a snare or tom
+ * takes the place of the cymbal.
+ */
+export function handClashes(notes: Note[]): Note[] {
+  const drums = notes.filter(isDrum);
+  const running = new Set(chains(drums.filter((n) => n.dyn !== 'ghost').map((n) => n.tick)).filter((c) => c.length >= 3).flat());
+  const sixteenths = notes.some((n) => CYMBALS.includes(n.inst) && (n.tick % PPQ === 3 || n.tick % PPQ === 9));
+  const struck = new Set(drums.map((n) => n.tick));
+  return notes.filter((n) => CYMBALS.includes(n.inst) && (running.has(n.tick) || (sixteenths && n.inst !== 'crash' && struck.has(n.tick))));
 }
 
 /** Whether a bar can be played by two hands and two feet, with one cymbal keeping time. */
@@ -145,5 +159,7 @@ export function isPlayable(bar: Bar): boolean {
   }
   const has = (i: Instrument) => bar.notes.some((n) => n.inst === i);
   if (has('ride') && (has('hihat') || has('openhat'))) return false;
-  return true;
+  // Three kicks in a row need a second pedal, which a standard kit doesn't have.
+  if (chains(bar.notes.filter((n) => n.inst === 'kick').map((n) => n.tick)).some((c) => c.length > 2)) return false;
+  return !handClashes(bar.notes).length;
 }

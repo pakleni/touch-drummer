@@ -1,5 +1,6 @@
 import { BAR, type Bar, type Dynamic, type Instrument, type Note, type Phrase, PPQ, sortNotes } from './music.ts';
 import { tagBar } from './elements.ts';
+import { FILLS, GROOVES, RESOLVES } from './grooves.ts';
 
 /**
  * One string per pad; "|" separates bars. Each bar is cut into equal steps
@@ -48,7 +49,6 @@ export function parsePhrase(spec: PhraseSpec): Phrase {
   return bars;
 }
 
-const RESOLVE = { crash: 'x-------', hihat: '-xxxxxxx', snare: '--x---x-', kick: 'x---x---' };
 export const SPECS: PhraseSpec[] = [
   // The first three elements
   { id: 'basic-1', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x---x---' } },
@@ -75,8 +75,8 @@ export const SPECS: PhraseSpec[] = [
   { id: 'kick-ea-2', lanes: { hihat: 'x-x-x-x-x-x-x-x-', snare: '----x-------x---', kick: 'x--x----x--x----' } },
   { id: 'kick-ea-3', lanes: { hihat: 'x-x-x-x-x-x-x-x-', snare: '----x-------x---', kick: 'x-x--x--x-x-----' } },
   // Snare 16th runs
-  { id: 'snare16-1', lanes: { hihat: 'xxxxxxxx', snare: '----x-------xxxx', kick: 'x---x---' } },
-  { id: 'snare16-2', lanes: { hihat: 'xxxxxxxx', snare: '----x-------xxxx', kick: 'x---x-x-' } },
+  { id: 'snare16-1', lanes: { hihat: 'xxxxxx--', snare: '----x-------xxxx', kick: 'x---x---' } },
+  { id: 'snare16-2', lanes: { hihat: 'xxxxxx--', snare: '----x-------xxxx', kick: 'x---x-x-' } },
   // Toms
   { id: 'toms-1', lanes: { hihat: 'xxxxxxx-', snare: '--x---x-', kick: 'x---x---', tom1: '--------------x-', tom2: '---------------x' } },
   { id: 'toms-2', lanes: { hihat: 'xxxxxx--', snare: '--x-----', kick: 'x---x---', tom1: '--------------x-', tom2: '---------------x' } },
@@ -100,11 +100,11 @@ export const SPECS: PhraseSpec[] = [
   // Accents
   { id: 'accent-1', lanes: { hihat: 'XxxxXxxx', snare: '--x---x-', kick: 'x---x---' } },
   { id: 'accent-2', lanes: { hihat: 'xxxxxxxx', snare: '--X---X-', kick: 'x---x---' } },
-  { id: 'accent-3', lanes: { hihat: 'XxxxXxxxXxxxXxxx', snare: '----x-------x---', kick: 'x-------x-------' } },
+  { id: 'accent-3', lanes: { hihat: 'Xxxx-xxxXxxx-xxx', snare: '----x-------x---', kick: 'x-------x-------' } },
   // Hi-hat foot
   { id: 'pedal-1', lanes: { ride: 'xxxxxxxx', pedal: '--x---x-', snare: '--x---x-', kick: 'x---x---' } },
   { id: 'pedal-2', lanes: { hihat: 'xxxxxxxx', pedal: 'x-x-x-x-', snare: '--x---x-', kick: 'x---x---' } },
-  // Double kick
+  // Kick doubles
   { id: 'dkick-1', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'xx------x-------' } },
   { id: 'dkick-2', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x-----xx----x---' } },
   // Triplets / shuffle
@@ -118,15 +118,16 @@ export const SPECS: PhraseSpec[] = [
   // Linear
   { id: 'linear-1', lanes: { hihat: '-x-x--x--x-x--x-', snare: '----x--g----x--g', kick: 'x-x-----x-x-----' } },
   { id: 'linear-2', lanes: { hihat: '-xxx--x--xxx--x-', snare: '----x--g----x--g', kick: 'x----x--x----x--' } },
-  // Double bass
-  { id: 'dbass-1', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x-------xxxx----' } },
-  { id: 'dbass-2', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'xxxx----x-------' } },
+  // The rest, filed by element in grooves.ts. "+" marks them as held to that element.
+  ...Object.entries(GROOVES).flatMap(([element, list]) => list.map((lanes, i) => ({ id: `${element}+${i + 1}`, lanes }))),
+  ...FILLS.map((fill, i) => ({ id: `fill+${i + 1}`, ...fill })),
 ];
 
 /** Every curated phrase, tagged and ready to use. */
 export const PHRASES: Phrase[] = [];
 
 // Fill phrases are written with their first bar only; the resolving bar is added here.
+let fills = 0;
 for (const spec of SPECS) {
   if (spec.fillFrom === undefined) {
     PHRASES.push(parsePhrase(spec));
@@ -135,10 +136,11 @@ for (const spec of SPECS) {
   const lanes: PhraseSpec['lanes'] = {};
   for (const [inst, text] of Object.entries(spec.lanes) as [Instrument, string][]) lanes[inst] = text;
   const withResolve: PhraseSpec['lanes'] = {};
-  const all = new Set<Instrument>([...(Object.keys(lanes) as Instrument[]), 'crash', 'kick', 'hihat', 'snare']);
+  const resolve = RESOLVES[fills++ % RESOLVES.length]!;
+  const all = new Set<Instrument>([...(Object.keys(lanes) as Instrument[]), ...(Object.keys(resolve) as Instrument[])]);
   for (const inst of all) {
     const first = lanes[inst];
-    const second = RESOLVE[inst as keyof typeof RESOLVE];
+    const second = resolve[inst];
     const width = first?.length ?? second?.length ?? 8;
     withResolve[inst] = `${first ?? '-'.repeat(width)}|${second ?? '-'.repeat(width)}`;
   }

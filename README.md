@@ -38,7 +38,7 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
 - **Unlocking:** when every open skill is mastered, the next one opens, and it stays open even if an
   earlier one slips. Mastering at a faster tempo counts at slower ones. Up to 10% faster, mastered skills
   stay open and start from their old numbers at half weight; beyond that, the later skills close until
-  they are earned at the new tempo. When all 21 are mastered, the results offer +5 BPM.
+  they are earned at the new tempo. When all 20 are mastered, the results offer +5 BPM.
 - **Focus:** every lesson is built around one skill: an open one that hasn't been in enough bars to judge
   comes first, then the one furthest from mastery. The focus is in the first bar and never missing from two
   bars in a row, so at least half the lesson; the other bars lean on weak skills, with mastered ones still
@@ -51,10 +51,10 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
   fill gaps and aim at weak skills. Generated bars follow limb rules so they can be played.
 - **Daily goal:** every second played today adds up toward a goal you set (10 minutes by default).
 
-The 21 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
+The 20 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
 crash on 1 · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16th runs · toms · fills resolving to
-crash · open hi-hat · ride/bell · ghost notes · accents · hi-hat foot · double kick · triplets/shuffle ·
-flams/drags · linear · double bass.
+crash · open hi-hat · ride/bell · ghost notes · accents · hi-hat foot · kick doubles · triplets/shuffle ·
+flams/drags · linear. Everything can be played on a standard kit with one bass pedal.
 
 ## Controls
 
@@ -89,8 +89,8 @@ replaces your own progress, so export that first.
 
 ## Limits
 
-- MIDI cannot tell the ride bow from its bell, a second bass pedal from the first, or which hand struck a pad,
-  so ride/bell and double bass are played on the same pads as ride and kick.
+- MIDI cannot tell the ride bow from its bell, or which hand struck a pad, so ride/bell is played on the same
+  pad as ride.
 - Open versus closed hi-hat relies on the module sending different notes. If yours doesn't, turn on "same
   pad" under Advanced.
 - A flam or drag is graded as extra strokes about 35 ms apart, so keep the double-trigger filter low

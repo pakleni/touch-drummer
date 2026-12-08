@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { barElements, ELEMENTS, INITIAL_ELEMENTS, isPlayable, tagBar } from '../src/core/elements.ts';
 import { generateBar, generateFill, planLesson } from '../src/core/generator.ts';
-import { PHRASES } from '../src/core/library.ts';
+import { parsePhrase, PHRASES } from '../src/core/library.ts';
 import { BAR, type Bar, type Phrase } from '../src/core/music.ts';
 import { spellBar } from '../src/core/notation.ts';
 import { makeRng } from '../src/core/rng.ts';
@@ -39,6 +39,43 @@ test('every element has curated bars, and the first stage needs only the first t
   assert.ok(basic.length >= 3, `only ${basic.length} bars use just the starting elements`);
 });
 
+test('grooves filed under an element use it, and nothing that comes later', () => {
+  const filed = PHRASES.filter((p) => p[0]!.source!.includes('+'));
+  assert.ok(filed.length > 150);
+  for (const phrase of filed) {
+    const source = phrase[0]!.source!;
+    const element = source.split('+')[0]!;
+    const used = new Set(phrase.flatMap((b) => [...barElements(b)]));
+    assert.ok(used.has(element), `${source} has no ${element}`);
+    for (const el of used) assert.ok(upTo(element).has(el), `${source} uses ${el}`);
+  }
+});
+
+test('no phrase is written twice', () => {
+  const seen = new Map<string, string>();
+  for (const phrase of PHRASES) {
+    const key = JSON.stringify(phrase.map((b) => b.notes.map((n) => [n.tick, n.inst, n.dyn, n.grace])));
+    const source = phrase[0]!.source!;
+    assert.equal(seen.get(key), undefined, `${source} repeats ${seen.get(key)}`);
+    seen.set(key, source);
+  }
+});
+
+test('no cymbal is written where both hands are busy', () => {
+  const bar = (lanes: Record<string, string>) => parsePhrase({ id: 't', lanes })[0]!;
+  const run = { snare: '----x-------xxxx', kick: 'x-------x-------' };
+  assert.ok(!isPlayable(bar({ ...run, hihat: 'x-x-x-x-x-x-x-x-' })), 'hat over a snare run');
+  assert.ok(isPlayable(bar({ ...run, hihat: 'x-x-x-x-x-x-----' })));
+  assert.ok(!isPlayable(bar({ hihat: 'xxxxxxxxxxxxxxxx', snare: '----x-------x---' })), 'snare on top of sixteenths');
+  assert.ok(isPlayable(bar({ hihat: 'xxxx-xxxxxxx-xxx', snare: '----x-------x---' })));
+});
+
+test('nothing needs a second bass pedal', () => {
+  const kicks = (kick: string) => parsePhrase({ id: 't', lanes: { kick } })[0]!;
+  assert.ok(isPlayable(kicks('xx------x-------')));
+  assert.ok(!isPlayable(kicks('xxx-----x-------')));
+});
+
 test('elements are tagged by what is played', () => {
   const tags = (id: string) => [...new Set(PHRASES.find((p) => p[0]!.source === id)!.flatMap((b) => [...barElements(b)]))].sort();
   assert.deepEqual(tags('basic-1'), ['hat8', 'kick13', 'snare24']);
@@ -49,7 +86,6 @@ test('elements are tagged by what is played', () => {
   assert.ok(tags('shuffle-1').includes('trip'));
   assert.ok(tags('flam-1').includes('flam'));
   assert.ok(tags('linear-1').includes('linear'));
-  assert.ok(tags('dbass-1').includes('dbass'));
   assert.ok(tags('dkick-1').includes('dkick'));
   assert.ok(tags('fill-8').includes('fill'));
   // The crash that resolves a fill belongs to the fill as well as to "crash on 1".

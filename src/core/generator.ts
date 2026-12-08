@@ -1,4 +1,4 @@
-import { barElements, ELEMENTS, isPlayable, tagBar } from './elements.ts';
+import { barElements, ELEMENTS, handClashes, isPlayable, tagBar } from './elements.ts';
 import { PHRASES } from './library.ts';
 import { BAR, type Bar, type Dynamic, type Instrument, type Note, type Phrase, PPQ, sortNotes } from './music.ts';
 import { makeRng, pick, type Rng } from './rng.ts';
@@ -26,7 +26,9 @@ class Builder {
     this.notes = this.notes.filter((n) => n.tick < from);
   }
   bar(source: string): Bar {
-    const bar: Bar = { notes: sortNotes(this.notes), source };
+    // Whatever the hands can't reach, such as the hat under a snare run, is left out.
+    const clashes = new Set(handClashes(this.notes));
+    const bar: Bar = { notes: sortNotes(this.notes.filter((n) => !clashes.has(n))), source };
     if (this.fillFrom !== undefined) bar.fillFrom = this.fillFrom;
     return bar;
   }
@@ -87,9 +89,8 @@ const FEATURES: Feature[] = [
   {
     element: 'snare16',
     fits: binary,
-    apply: (b, time) => {
-      // A run on the last beat, as a left hand fill against the groove.
-      if (time === 'hat16') for (const t of [39, 42, 45]) b.remove(t, 'hihat');
+    apply: (b) => {
+      // A run on the last beat with both hands; the cymbal makes way for it.
       for (const t of [39, 42, 45]) b.add(t, 'snare');
     },
   },
@@ -155,14 +156,6 @@ const FEATURES: Feature[] = [
     apply: (b, _t, rng) => {
       const grace: 1 | 2 = rng() < 0.5 ? 1 : 2;
       for (const n of b.notes) if (n.inst === 'snare' && n.dyn === 'normal' && (n.tick === 12 || n.tick === 36) && (rng() < 0.6 || n.tick === 36)) n.grace = grace;
-    },
-  },
-  {
-    element: 'dbass',
-    fits: binary,
-    apply: (b, _t, rng) => {
-      const start = rng() < 0.5 ? 0 : 24;
-      for (let k = 0; k < 4; k++) b.add(start + k * 3, 'kick');
     },
   },
 ];
@@ -348,7 +341,7 @@ export function planLesson({ unlocked, weights, bars, preferMusical, seed, focus
 
   while (left > 0 && guard++ < bars * 20) {
     // Repeating a bar now and then lets a pattern settle, as in real practice.
-    if (last && last.length <= left && rng() < 0.3 && (!strict() || after(last) !== null)) {
+    if (last && last.length <= left && rng() < 0.15 && (!strict() || after(last) !== null)) {
       add(last);
       continue;
     }
@@ -361,7 +354,8 @@ export function planLesson({ unlocked, weights, bars, preferMusical, seed, focus
       const fits = PHRASES.filter(
         (p) =>
           p.length <= left &&
-          p !== last &&
+          // Apart from the repeat above, a written phrase is used once a lesson; then the generator steps in.
+          !units.includes(p) &&
           p.every((bar) => bar.notes.every((n) => n.els.length && n.els.every((e) => open.has(e)))) &&
           p.some((bar) => barElements(bar).has(target)) &&
           (!strict() || after(p) !== null),
