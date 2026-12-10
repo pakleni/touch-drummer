@@ -97,9 +97,6 @@ export const GROOVES: Record<string, Lanes[]> = {
     wide('x-x-------x---x-', B, H16),
     wide('x-------x-------', '----x-----x-x---', 'xxxx-xxxxx-x-xxx'),
     wide('x-----x---x-----', '----x-------x-x-', 'xxxx-xxxxxxx-x-x'),
-    // one limb at a time
-    { hihat: '-x-x-x-x-x-x-x-x', snare: '----x-------x---', kick: 'x-x-----x-x-----' },
-    { hihat: '-x-x--xx-x-x--xx', snare: '----x-------x---', kick: 'x-x-----x-x-----' },
   ],
   'kick-ea': [
     wide('x------x--x-----'),
@@ -121,8 +118,6 @@ export const GROOVES: Record<string, Lanes[]> = {
     wide('x------x-x------', B, H16),
     wide('x--x--x-x-------', B, H16),
     wide('x-------x----x--', B, H16),
-    // one limb at a time
-    { hihat: '-xx--xx--xx--xx-', snare: '----x-------x---', kick: 'x--x----x--x----' },
   ],
   snare16: [
     wide('x-x-----x-------', '----x-------xxxx', 'x-x-x-x-x-x-----'),
@@ -231,10 +226,6 @@ export const GROOVES: Record<string, Lanes[]> = {
     { hihat: 'x-x-x-x-x-x-x---', openhat: '--------------x-', snare: '----x--g----x--g', kick: 'x-------x-------' },
     { hihat: 'x-x-x---x-x-x-x-', openhat: '------x---------', snare: '---gx-------x---', kick: 'x-------x-x-----' },
     { hihat: 'x-x-x-x---x-x-x-', openhat: '--------x-------', snare: '----x--g----x--g', kick: 'x-----x-x-------' },
-    // one limb at a time
-    { hihat: '-xx--x---xx--x--', snare: '----x--g----x--g', kick: 'x--x--x-x--x--x-' },
-    { hihat: '-x-x---x-x-x---x', snare: '----x-g-----x-g-', kick: 'x-x--x--x-x--x--' },
-    { ride: '-x-x--x--x-x--x-', snare: '----x--g----x--g', kick: 'x-x-----x-x-----' },
   ],
   accent: [
     beat('x---x---', S, 'XxXxXxXx'),
@@ -282,9 +273,6 @@ export const GROOVES: Record<string, Lanes[]> = {
     wide('xx----x-x-------'),
     wide('x-----x-xx------'),
     ride('x--------xx-----', B, W),
-    // one limb at a time
-    { hihat: '--xx--xx--xx--xx', snare: '----x-------x---', kick: 'xx------xx------' },
-    { hihat: '--x--x---x-x--x-', snare: '----x-------x---', kick: 'x------xx-x----x' },
   ],
   trip: [
     beat('x---x-x-----', '---x-----x--', 'xxxxxxxxxxxx'),
@@ -390,4 +378,8 @@ export const FILLS: { fillFrom: number; lanes: Lanes }[] = [
   { fillFrom: 1, lanes: { tom1: 'xxxx------------', tom2: '----xxxx--------', floor: '--------xxxx----', snare: '------------xxxx', kick: 'x---------------' } },
   { fillFrom: 1, lanes: { snare: 'x---x---x---x---', tom1: '--x---x---x---x-', kick: 'x---x---x---x---' } },
   { fillFrom: 1, lanes: { snare: 'x-x-x-xx--------', tom1: '--------x-xx----', tom2: '------------x-xx', kick: 'x-------x-------' } },
+  // linear: the hands and the kick take turns, never together
+  { fillFrom: 1, lanes: { snare: 'xxx-------------', tom1: '----xxx---------', tom2: '--------xxx-----', floor: '------------xxx-', kick: '---x---x---x---x' } },
+  { fillFrom: 1, lanes: { snare: 'xx--------------', tom1: '----xx----------', tom2: '--------xx------', floor: '------------xx--', kick: '--x---x---x---x-' } },
+  { fillFrom: 1, lanes: { snare: '-xxx------------', tom1: '-----xxx--------', tom2: '---------xxx----', floor: '-------------xxx', kick: 'x---x---x---x---' } },
 ];

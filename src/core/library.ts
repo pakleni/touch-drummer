@@ -115,9 +115,6 @@ export const SPECS: PhraseSpec[] = [
   { id: 'flam-1', lanes: { hihat: 'xxxxxxxx', snare: '--f---f-', kick: 'x---x---' } },
   { id: 'flam-2', lanes: { hihat: 'xxxxxxxx', snare: '--x---d-', kick: 'x---x---' } },
   { id: 'flam-3', lanes: { hihat: 'xxxxxxxx', snare: '--d---d-', kick: 'x---x---' } },
-  // One limb at a time
-  { id: 'linear-1', lanes: { hihat: '-x-x--x--x-x--x-', snare: '----x--g----x--g', kick: 'x-x-----x-x-----' } },
-  { id: 'linear-2', lanes: { hihat: '-xxx--x--xxx--x-', snare: '----x--g----x--g', kick: 'x----x--x----x--' } },
   // The rest, filed by element in grooves.ts. "+" marks them as held to that element.
   ...Object.entries(GROOVES).flatMap(([element, list]) => list.map((lanes, i) => ({ id: `${element}+${i + 1}`, lanes }))),
   ...(() => {
