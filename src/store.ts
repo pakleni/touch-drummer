@@ -12,7 +12,6 @@ export interface Settings {
   /** One-time timing check: not done, done, or skipped. */
   calibration: 'none' | 'done' | 'skipped';
   lessonBars: 8 | 12 | 16;
-  preferMusical: boolean;
   /** A stroke this close to the click counts as accurate. It also sets how hard mastery is. */
   toleranceMs: number;
   dailyGoalMinutes: number;
@@ -24,8 +23,6 @@ export interface Settings {
   drumVolume: number;
   /** Play a synth sound for MIDI hits. Leave off if the module makes its own. */
   monitorMidi: boolean;
-  /** Flash the notation on every click, for when it is hard to hear over the drums. */
-  visualClick: boolean;
   mergeHats: boolean;
   ghostMax: number;
   accentMin: number;
@@ -43,7 +40,6 @@ export const DEFAULT_SETTINGS: Settings = {
   latencyMs: 0,
   calibration: 'none',
   lessonBars: 8,
-  preferMusical: true,
   toleranceMs: 50,
   dailyGoalMinutes: 10,
   padRetry: 'snare',
@@ -52,7 +48,6 @@ export const DEFAULT_SETTINGS: Settings = {
   clickVolume: 0.8,
   drumVolume: 0.7,
   monitorMidi: false,
-  visualClick: true,
   mergeHats: false,
   ghostMax: 60,
   accentMin: 95,
@@ -82,7 +77,7 @@ export const initialState = (): State => ({
 
 /** Accept saved or imported data, filling in anything missing. Throws if it isn't ours. */
 export function reviveState(data: unknown): State {
-  const d = data as { version?: number; settings?: Partial<Settings> & { calibrated?: boolean; lessonsToMaster?: number }; noteMap?: NoteMap; keyMap?: KeyMap; progress?: Partial<Progress> } | null;
+  const d = data as { version?: number; settings?: Partial<Settings> & { calibrated?: boolean; lessonsToMaster?: number; preferMusical?: boolean; visualClick?: boolean }; noteMap?: NoteMap; keyMap?: KeyMap; progress?: Partial<Progress> } | null;
   if (!d || typeof d !== 'object' || ![1, 2, 3].includes(d.version!)) throw new Error('Not a touch-drummer save file');
   const base = initialState();
   if (d.version === 1) {
@@ -99,7 +94,7 @@ export function reviveState(data: unknown): State {
       noteMap: d.noteMap ?? base.noteMap,
     };
   }
-  const { lessonsToMaster: _, calibrated: __, ...settings } = d.settings ?? {};
+  const { lessonsToMaster: _, calibrated: __, preferMusical: ___, visualClick: ____, ...settings } = d.settings ?? {};
   const progress = reviveProgress(d.progress ?? {});
   if (!Array.isArray(progress.history) || typeof progress.elements !== 'object') throw new Error('Damaged progress data');
   // Version 2 measured skills by accuracy over the last few lessons. Those numbers don't carry over,

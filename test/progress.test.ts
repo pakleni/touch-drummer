@@ -253,7 +253,7 @@ test('an older save keeps its progress under the skills that replaced the old on
   assert.ok(p.history[0]!.elements['tom-high']);
 });
 
-test('old fill progress goes to two-beat fills, and skills that were removed leave nothing behind', () => {
+test('old fill progress goes to long fills, and skills that were removed leave nothing behind', () => {
   const stat = { off: 2, sq: 30, tw: 1, err: 0.04, ew: 1, bars: 24, mastered: true };
   const old = {
     ...newProgress(),
@@ -262,11 +262,11 @@ test('old fill progress goes to two-beat fills, and skills that were removed lea
     opened: { fill: 80, 'crash-beat': 80 },
   };
   const p = reviveProgress(old as never);
-  assert.deepEqual(p.elements['fill-two'], { '80': stat }, 'the old fills are the two-beat fills');
+  assert.deepEqual(p.elements['fill-long'], { '80': stat }, 'the old fills are the long fills');
   assert.equal(p.elements.fill, undefined);
   assert.equal(p.elements['fill-beat'], undefined, 'and not the one-beat fills');
-  assert.equal(p.overrides['fill-two'], 'unlocked');
-  assert.equal(p.opened['fill-two'], 80);
+  assert.equal(p.overrides['fill-long'], 'unlocked');
+  assert.equal(p.opened['fill-long'], 80);
   for (const id of ['crash-ride', 'crash-beat']) {
     assert.equal(p.elements[id], undefined, `${id} stats`);
     assert.equal(p.overrides[id], undefined, `${id} override`);
@@ -295,4 +295,16 @@ test('the daily goal counts the seconds played today', () => {
   p = addPlayTime(p, 30, noon + 3_600_000);
   assert.equal(secondsToday(p, noon), 150);
   assert.equal(secondsToday(p, noon + 86_400_000), 0, 'a new day starts again');
+});
+
+test('skills that were merged keep the measures of both', () => {
+  const stat = (bars: number) => ({ off: 0, sq: 0, tw: 1, err: 0, ew: 1, bars, mastered: false });
+  const p = reviveProgress({
+    elements: { drag: { '80': stat(2), '90': stat(3) }, flam: { '80': stat(1) }, linear: { '80': stat(4) } },
+    opened: { flam: 80, drag: 90 },
+    history: [{ at: 1, bpm: 80, bars: 8, attempts: 8, failed: 0, accuracy: 1, seconds: 20, elements: { flam: { n: 2, ok: 1 }, drag: { n: 3, ok: 3 }, linear: { n: 4, ok: 4 } } }],
+  });
+  assert.deepEqual(p.elements, { grace: { '80': stat(1), '90': stat(3) } }, 'flams count where both were played');
+  assert.deepEqual(p.opened, { grace: 90 });
+  assert.deepEqual(p.history[0]!.elements, { grace: { n: 5, ok: 4, bars: 0, err: 0 } });
 });

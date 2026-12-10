@@ -324,19 +324,39 @@ export function completeProgress(p: Progress & { daily?: { date?: string; second
 }
 
 /** Skills that have been renamed or split, as they were called in older saves, and what they are now. */
-const RENAMED: Record<string, string> = { toms: 'tom-high', fill: 'fill-two' };
+const RENAMED: Record<string, string> = {
+  toms: 'tom-high',
+  fill: 'fill-long',
+  'fill-two': 'fill-long',
+  'fill-bar': 'fill-long',
+  flam: 'grace',
+  drag: 'grace',
+};
+/** Where two skills became one, the one whose measures give way if a save has both. */
+const GIVES_WAY = new Set(['fill-bar', 'drag']);
 /** Skills that came and went again. Nothing of theirs is carried over. */
-const REMOVED = new Set(['crash-ride', 'crash-beat']);
+const REMOVED = new Set(['crash-ride', 'crash-beat', 'linear']);
 
 function renameSkills(p: Progress): Progress {
-  const move = <T,>(byId: Record<string, T>): Record<string, T> =>
-    Object.fromEntries(Object.entries(byId).filter(([id]) => !REMOVED.has(id)).map(([id, v]) => [RENAMED[id] ?? id, v]));
+  const move = <T,>(byId: Record<string, T>, join: (a: T, b: T) => T = (_, b) => b): Record<string, T> => {
+    const out: Record<string, T> = {};
+    // The ones that give way go first, so that the others are joined on top of them.
+    for (const [id, v] of Object.entries(byId).sort(([a], [b]) => Number(GIVES_WAY.has(b)) - Number(GIVES_WAY.has(a)))) {
+      if (REMOVED.has(id)) continue;
+      const to = RENAMED[id] ?? id;
+      out[to] = to in out ? join(out[to]!, v) : v;
+    }
+    return out;
+  };
+  type Counts = LessonRecord['elements'][string];
+  const sum = (a: Counts, b: Counts): Counts => ({ n: a.n + b.n, ok: a.ok + b.ok, bars: (a.bars ?? 0) + (b.bars ?? 0), err: (a.err ?? 0) + (b.err ?? 0) });
   return {
     ...p,
-    elements: move(p.elements),
+    // Measures are joined tempo by tempo.
+    elements: move(p.elements, (a, b) => ({ ...a, ...b })),
     overrides: move(p.overrides),
-    opened: move(p.opened ?? {}),
-    history: p.history.map((h) => (h.elements && Object.keys(h.elements).some((id) => id in RENAMED) ? { ...h, elements: move(h.elements) } : h)),
+    opened: move(p.opened ?? {}, Math.max),
+    history: p.history.map((h) => (h.elements && Object.keys(h.elements).some((id) => id in RENAMED || REMOVED.has(id)) ? { ...h, elements: move(h.elements, sum) } : h)),
   };
 }
 

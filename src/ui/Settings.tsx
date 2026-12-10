@@ -71,18 +71,6 @@ function Lessons() {
         </Field>
       </div>
       <Slider label={t('Timing tolerance')} setting="toleranceMs" min={20} max={100} format={(v) => `±${v} ms`} help={t('How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.')} />
-      <Toggle
-        label={t('Prefer musical bars')}
-        help={t('Use hand-written grooves first, and generate bars only to fill gaps and target weak skills.')}
-        checked={settings.preferMusical}
-        onChange={(preferMusical) => store.settings({ preferMusical })}
-      />
-      <Toggle
-        label={t('Flash on every click')}
-        help={t('For when the click is hard to hear over your drums. The timing check flashes too.')}
-        checked={settings.visualClick}
-        onChange={(visualClick) => store.settings({ visualClick })}
-      />
     </section>
   );
 }

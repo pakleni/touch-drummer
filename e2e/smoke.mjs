@@ -377,37 +377,29 @@ try {
     const input = { id: 'kit-1', name: 'Test Kit', state: 'connected', onmidimessage: null };
     navigator.requestMIDIAccess = async () => ({ inputs: new Map([[input.id, input]]), onstatechange: null });
     window.__send = (note, velocity, timeStamp) => input.onmidimessage?.({ data: [0x99, note, velocity], timeStamp });
-    const overrides = Object.fromEntries(['kick-and','crash1','snare-and','hat16','kick-ea','snare16','tom-high','tom-mid','tom-floor','fill-beat','fill-two','fill-bar','open','ride','ghost','accent','pedal','dkick','trip','shuffle','flam','drag','linear'].map((id) => [id, 'unlocked']));
+    const overrides = Object.fromEntries(['kick-and','crash1','snare-and','hat16','kick-ea','snare16','tom-high','tom-mid','tom-floor','fill-beat','fill-long','open','ride','ghost','accent','pedal','dkick','trip','shuffle','grace'].map((id) => [id, 'unlocked']));
     localStorage.setItem('touch-drummer', JSON.stringify({
       version: 2,
-      settings: { calibration: 'skipped', lessonBars: 16, preferMusical: true },
+      settings: { calibration: 'skipped', lessonBars: 16 },
       noteMap: { 36: 'kick', 38: 'snare', 48: 'tom1' },
       progress: { tempo: 240, elements: {}, overrides, history: [] },
     }));
   });
   await all.goto(url);
   await all.getByTestId('staff').locator('svg').first().waitFor();
-  for (const [round, musical] of [[1, true], [2, false], [3, true]]) {
-    if (round > 1) {
-      await all.getByRole('link', { name: 'Settings' }).click();
-      const toggle = all.getByLabel('Prefer musical bars');
-      if ((await toggle.isChecked()) !== musical) await toggle.click();
-      await all.getByRole('link', { name: 'Practice' }).click();
-      await all.getByTestId('staff').locator('svg').first().waitFor();
-      await all.waitForTimeout(400);
-    }
+  {
     const plan = await readPlan(all);
     assert.equal(plan.length, 16);
     await hitPad(all, 'tom1');
     await all.locator('body[data-playing]').waitFor();
-    for (const t of [4500, 4500]) {
-      await all.waitForTimeout(t);
+    for (const part of ['a', 'b']) {
+      await all.waitForTimeout(4500);
       assert.equal(await all.getByTestId('staff').locator('.notice').count(), 0, 'the notation could not be drawn');
-      await all.screenshot({ path: SHOTS + `12-all-elements-${round}-${t === 4500 ? 'a' : 'b'}.png` });
+      await all.screenshot({ path: SHOTS + `12-all-elements-${part}.png` });
     }
     await all.locator('body[data-playing]').waitFor({ state: 'detached', timeout: 60_000 });
     const kinds = new Set(plan.flat().map((n) => `${n.inst}${n.grace ? '*' : ''}${n.dyn !== 'normal' ? n.dyn : ''}`));
-    step(`16-bar lesson with every element open (${musical ? 'musical' : 'generated'}) drew cleanly: ${[...kinds].join(' ')}`);
+    step(`16-bar lesson with every element open drew cleanly: ${[...kinds].join(' ')}`);
   }
 
   // ---- Dark theme and a narrow screen --------------------------------------------------------

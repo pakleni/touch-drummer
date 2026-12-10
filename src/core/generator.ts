@@ -54,6 +54,19 @@ interface Feature {
 }
 
 const binary = (t: Time) => t !== 'shuffle' && t !== 'trip12';
+/** Where a single crash falls and the drum under it. The shares are percentages. */
+const CRASHES: { share: number; ticks: number[]; drum?: Instrument }[] = [
+  { share: 55, ticks: [0], drum: 'kick' },
+  { share: 20, ticks: [24, 24, 12, 36, 30, 42], drum: 'kick' },
+  { share: 15, ticks: [12, 36], drum: 'snare' },
+  { share: 7, ticks: [0, 24] },
+  { share: 2, ticks: AND_TICKS },
+  // Needs the snare on the "&" to be open; until then such a bar is turned down.
+  { share: 1, ticks: AND_TICKS, drum: 'snare' },
+];
+/** Whether every crash hit in a bar has the kick under it. */
+const kickCrashesOnly = (bar: Bar) =>
+  bar.notes.every((n) => n.inst !== 'crash' || !n.els.includes('crash1') || bar.notes.some((k) => k.inst === 'kick' && k.tick === n.tick));
 const cymbal = (time: Time): Instrument => (time === 'ride' ? 'ride' : time === 'crashride' ? 'crash' : 'hihat');
 
 const FEATURES: Feature[] = [
@@ -66,12 +79,14 @@ const FEATURES: Feature[] = [
     element: 'crash1',
     fits: (t) => t !== 'crashride',
     apply: (b, time, rng) => {
-      // A crash hit, with the kick, in place of the cymbal playing there: mostly on 1, sometimes on another beat.
-      const spots = binary(time) ? [0, 0, 0, 0, 24, 24, 30, 42, 12, 36] : [0, 0, 0, 24];
-      const at = some(rng, spots, 1)[0]!;
-      b.remove(at, 'hihat', 'ride');
+      // A crash hit in place of the cymbal playing there. Mostly on 1 with the kick, then elsewhere with
+      // the kick, then on 2 or 4 with the snare, rarely bare, and rarest off the beat without a kick.
+      const kind = pick(rng, CRASHES, (c) => c.share);
+      const at = some(rng, binary(time) ? kind.ticks : kind.ticks.filter((t) => t % PPQ === 0), 1)[0];
+      if (at === undefined) return;
+      b.remove(at, 'hihat', 'ride', 'kick');
       b.add(at, 'crash');
-      b.add(at, 'kick');
+      if (kind.drum) b.add(at, kind.drum);
     },
   },
   {
@@ -164,37 +179,15 @@ const FEATURES: Feature[] = [
     },
   },
   {
-    element: 'flam',
+    element: 'grace',
     fits: () => true,
     apply: (b, _t, rng) => {
-      for (const n of b.notes) if (n.inst === 'snare' && n.dyn === 'normal' && (n.tick === 12 || n.tick === 36) && (rng() < 0.6 || n.tick === 36)) n.grace = 1;
-    },
-  },
-  {
-    element: 'drag',
-    fits: () => true,
-    apply: (b, _t, rng) => {
-      for (const n of b.notes) if (n.inst === 'snare' && n.dyn === 'normal' && (n.tick === 12 || n.tick === 36) && (rng() < 0.6 || n.tick === 36)) n.grace = 2;
+      // Flams in one bar, drags in another. Flams are far more common, so they get three bars in four.
+      const grace = rng() < 0.75 ? 1 : 2;
+      for (const n of b.notes) if (n.inst === 'snare' && n.dyn === 'normal' && (n.tick === 12 || n.tick === 36) && (rng() < 0.6 || n.tick === 36)) n.grace = grace;
     },
   },
 ];
-
-const LINEAR = [
-  { hihat: '-x-x--x--x-x--x-', snare: '----x--g----x--g', kick: 'x-x-----x-x-----' },
-  { hihat: '-xxx--x--xxx--x-', snare: '----x--g----x--g', kick: 'x----x--x----x--' },
-  { hihat: 'x-x--x-x-x--x-x-'.replace(/x/g, (c, i) => (i === 0 ? '-' : c)), snare: '----x-------x---', kick: 'x--x----x--x----' },
-];
-
-function linearBar(rng: Rng): Bar {
-  const spec = LINEAR[Math.floor(rng() * 2)]!;
-  const b = new Builder();
-  for (const [inst, steps] of Object.entries(spec) as [Instrument, string][]) {
-    [...steps].forEach((ch, i) => {
-      if (ch !== '-') b.add(i * 3, inst, ch === 'g' ? 'ghost' : 'normal');
-    });
-  }
-  return b.bar('linear');
-}
 
 function skeleton(time: Time): Builder {
   const b = new Builder();
@@ -229,13 +222,8 @@ function acceptable(bar: Bar, unlocked: Set<string>, target?: string, resolve?: 
 }
 
 /** Make a bar from scratch that practises `target` using only unlocked elements. */
-export function generateBar(rng: Rng, unlocked: Set<string>, target?: string): Bar | null {
+export function generateBar(rng: Rng, unlocked: Set<string>, target?: string, plain = false): Bar | null {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    if (target === 'linear') {
-      const bar = linearBar(rng);
-      if (acceptable(bar, unlocked, target)) return bar;
-      continue;
-    }
     const times: Time[] = ['hat8'];
     if (unlocked.has('hat16')) times.push('hat16');
     // Keeping time on the ride and on the crash are both the ride skill.
@@ -261,7 +249,7 @@ export function generateBar(rng: Rng, unlocked: Set<string>, target?: string): B
     for (const f of chosen) f.apply(b, time, rng);
     // The crash is always the last thing on its beat.
     const bar = b.bar(`gen-${target ?? 'mix'}`);
-    if (acceptable(bar, unlocked, target)) return bar;
+    if (acceptable(bar, unlocked, target) && (!plain || kickCrashesOnly(bar))) return bar;
   }
   return null;
 }
@@ -274,17 +262,21 @@ const FILL_CELLS = {
 };
 const DRUMS: Instrument[] = ['snare', 'tom1', 'tom2', 'floor'];
 
+/** Whether a fill can land on a bar: it starts on a single crash with the kick. */
+const isLanding = (bar: Bar) =>
+  bar.notes.some((n) => n.inst === 'crash' && n.tick === 0 && n.els.includes('crash1')) && bar.notes.some((n) => n.inst === 'kick' && n.tick === 0);
+
 /** A bar that starts on a crash hit on 1, for a fill to land on. */
 function landingBar(rng: Rng, unlocked: Set<string>): Bar | null {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const bar = generateBar(rng, unlocked, 'crash1');
-    if (bar?.notes.some((n) => n.inst === 'crash' && n.tick === 0)) return bar;
+    if (bar && isLanding(bar)) return bar;
   }
   return null;
 }
 
-/** How many beats each fill skill's fills take. */
-const FILL_BEATS: Record<string, number> = { 'fill-beat': 1, 'fill-two': 2, 'fill-bar': 4 };
+/** How many beats each fill skill's fills can take. */
+const FILL_BEATS: Record<string, number[]> = { 'fill-beat': [1], 'fill-long': [2, 4] };
 
 /** A groove, a fill of the length `target` names, and the bar that comes after it, landing on a crash. */
 export function generateFill(rng: Rng, unlocked: Set<string>, target?: string): Phrase | null {
@@ -293,8 +285,9 @@ export function generateFill(rng: Rng, unlocked: Set<string>, target?: string): 
     const resolve = landingBar(rng, unlocked);
     if (!groove || !resolve) return null;
 
-    const open = Object.entries(FILL_BEATS).filter(([id]) => unlocked.has(id)).map(([, n]) => n);
-    const beats = (target && FILL_BEATS[target]) || pick(rng, open.length ? open : [1], (n) => (n === 2 ? 5 : n === 1 ? 3 : 2));
+    const open = Object.entries(FILL_BEATS).filter(([id]) => unlocked.has(id)).flatMap(([, n]) => n);
+    const lengths = (target && FILL_BEATS[target]) || (open.length ? open : [1]);
+    const beats = pick(rng, lengths, (n) => (n === 2 ? 5 : n === 1 ? 3 : 2));
     const fromBeat = 4 - beats;
     const b = new Builder();
     b.notes = groove.notes.map((n) => ({ ...n, els: [] }));
@@ -323,11 +316,10 @@ export function generateFill(rng: Rng, unlocked: Set<string>, target?: string): 
   return null;
 }
 
-/** Every written bar that starts with a crash on 1, any of which can be where a fill lands. */
+/** Every written bar that starts with a crash and kick on 1, any of which can be where a fill lands. */
 const LANDINGS: Bar[] = PHRASES.filter((p) => p.length === 1)
   .map((p) => p[0]!)
-  // A bar that rides the crash is not a landing: its crash is not a single hit on 1.
-  .filter((bar) => bar.fillFrom === undefined && bar.notes.some((n) => n.inst === 'crash' && n.tick === 0 && n.els.includes('crash1')));
+  .filter((bar) => bar.fillFrom === undefined && isLanding(bar));
 
 /** A fill's landing bar: any crash-on-1 bar made of what is allowed, tagged as part of the fill's skill. */
 function landing(rng: Rng, allowed: Set<string>, skill: string): Bar | null {
@@ -344,7 +336,6 @@ export interface PlanOptions {
   /** Higher weight means the element shows up more. */
   weights: Record<string, number>;
   bars: number;
-  preferMusical: boolean;
   seed: number;
   /** In at least every other bar, starting with the first. */
   focus?: string | null;
@@ -369,7 +360,7 @@ const BASE = PHRASES.find((p) => p[0]!.source === 'basic-1')!;
  * Choose the bars of a lesson: a mix of the open elements, leaning on the weak ones. With a focus,
  * it is in the first bar and never two bars in a row are without it, so it fills at least half.
  */
-export function planLesson({ unlocked, weights, bars, preferMusical, seed, focus: wanted, settling = false, familiar = [] }: PlanOptions): Plan {
+export function planLesson({ unlocked, weights, bars, seed, focus: wanted, settling = false, familiar = [] }: PlanOptions): Plan {
   const rng = makeRng(seed);
   const open = new Set(unlocked);
   const ids = ELEMENTS.map((e) => e.id).filter((id) => open.has(id));
@@ -382,6 +373,8 @@ export function planLesson({ unlocked, weights, bars, preferMusical, seed, focus
   // Bars the focus may be missing from in a row: one, or two while it settles.
   const gap = settling ? 2 : 1;
   const focus = wanted && open.has(wanted) ? wanted : null;
+  // While crash hits are new, every one comes with the kick.
+  const plain = settling && focus === 'crash1';
   const units: Phrase[] = [];
   // Written fills already used, whose landing bar was swapped for another.
   const usedFills = new Set<Phrase>();
@@ -421,23 +414,22 @@ export function planLesson({ unlocked, weights, bars, preferMusical, seed, focus
     // While the focus settles, bars are built only from mastered skills and the focus. If that finds nothing,
     // all open skills are used, so a lesson never stalls.
     for (const allowed of calm ? [easy, open] : [open]) {
-      if (preferMusical) {
-        const fits = PHRASES.filter(
-          (p) =>
-            p.length <= left &&
-            // Apart from the repeat above, a written phrase is used once a lesson; then the generator steps in.
-            !units.includes(p) &&
-            !usedFills.has(p) &&
-            p.every((bar) => bar.notes.every((n) => n.els.length && n.els.every((e) => allowed.has(e)))) &&
-            p.some((bar) => barElements(bar).has(target)) &&
-            (!strict() || after(p) !== null),
-        );
-        if (fits.length) phrase = pick(rng, fits, (p) => p.reduce((sum, bar) => sum + [...barElements(bar)].reduce((s, e) => s + weight(e), 0), 0));
-      }
+      const fits = PHRASES.filter(
+        (p) =>
+          p.length <= left &&
+          // Apart from the repeat above, a written phrase is used once a lesson; then the generator steps in.
+          !units.includes(p) &&
+          !usedFills.has(p) &&
+          p.every((bar) => bar.notes.every((n) => n.els.length && n.els.every((e) => allowed.has(e)))) &&
+          p.some((bar) => barElements(bar).has(target)) &&
+          (!plain || p.every(kickCrashesOnly)) &&
+          (!strict() || after(p) !== null),
+      );
+      if (fits.length) phrase = pick(rng, fits, (p) => p.reduce((sum, bar) => sum + [...barElements(bar)].reduce((s, e) => s + weight(e), 0), 0));
       if (!phrase) {
         if (target.startsWith('fill-')) phrase = generateFill(rng, allowed, target);
         else {
-          const bar = generateBar(rng, allowed, target);
+          const bar = generateBar(rng, allowed, target, plain);
           phrase = bar ? [bar] : null;
         }
       }

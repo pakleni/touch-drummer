@@ -198,13 +198,12 @@ export interface StaffProps {
   bpm: number;
   playing: boolean;
   /** Flash the bar being played on every beat. */
-  flash: boolean;
   /** The staff registers a function here that moves its playhead. */
   playhead: { current: ((bar: number, tick: number | null) => void) | null };
 }
 
 /** The whole lesson, four bars to a line on a wide screen. A phone shows the bar being played and the three after it. */
-export function Staff({ bars, pointer, status, results, extras, bpm, playing, flash, playhead }: StaffProps) {
+export function Staff({ bars, pointer, status, results, extras, bpm, playing, playhead }: StaffProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const line = useRef<SVGLineElement>(null);
@@ -280,7 +279,7 @@ export function Staff({ bars, pointer, status, results, extras, bpm, playing, fl
       el.setAttribute('y1', String(top - 20));
       el.setAttribute('y2', String(top + 70));
       // The first fifth of every beat, the first one brighter.
-      const on = flash && tick % PPQ < PPQ * 0.2;
+      const on = tick % PPQ < PPQ * 0.2;
       lit.style.display = on ? '' : 'none';
       if (!on) return;
       lit.classList.toggle('downbeat', tick < PPQ);

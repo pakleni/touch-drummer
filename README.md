@@ -38,7 +38,7 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
 - **Unlocking:** when every open skill is mastered, the next one opens, and it stays open even if an
   earlier one slips. Mastering at a faster tempo counts at slower ones. Up to 10% faster, mastered skills
   stay open and start from their old numbers at half weight; beyond that, the later skills close until
-  they are earned at the new tempo. When all 26 are mastered, the results offer +5 BPM.
+  they are earned at the new tempo. When all 23 are mastered, the results offer +5 BPM.
 - **Focus:** every lesson is built around one skill: an open one that hasn't been in enough bars to judge
   comes first, then the one furthest from mastery. The focus is in the first bar and never missing from two
   bars in a row, so at least half the lesson; the other bars lean on weak skills, with mastered ones still
@@ -49,16 +49,18 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
   recent lessons and what stands between it and mastery. Locked skills can be opened by hand from there or
   from the Stats page.
 - **Streak:** lessons in a row without a bar with a mistake.
-- **Bars:** *prefer musical bars* (on by default) uses hand-written grooves first and generates bars only to
-  fill gaps and aim at weak skills. Generated bars follow limb rules so they can be played.
+- **Bars:** hand-written grooves come first, and bars are generated only to fill gaps and aim at weak
+  skills. Generated bars follow limb rules so they can be played.
+- **Crash hits:** mostly on 1 with the kick, sometimes elsewhere with the kick or on 2 and 4 with the snare,
+  and now and then with nothing under it. While the skill is new, every crash comes with the kick.
 - **Daily goal:** every second played today adds up toward a goal you set (10 minutes by default).
 - **Practice calendar:** on the Stats page, one square per day, darker the closer you came to the goal. The
   minutes of every day are kept for good, and so is the lesson count, though the lesson list keeps only the latest 300.
 
-The 26 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
+The 23 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
 crash hits · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16th runs · high tom · mid tom · floor
-tom · one-beat fills · open hi-hat · ride · two-beat fills · bar-long fills · ghost notes · accents · hi-hat
-foot · kick doubles · triplets · shuffle · flams · drags · linear. Everything can be played on a standard kit with one bass pedal.
+tom · one-beat fills · open hi-hat · ride · long fills · ghost notes · accents · hi-hat
+foot · kick doubles · triplets · shuffle · grace notes (flams and drags). Everything can be played on a standard kit with one bass pedal.
 
 ## Controls
 
@@ -78,7 +80,7 @@ one, or all of them, under Settings → Kit and timing. The same choice is under
 Hold Shift for an accent or Alt for a ghost note. To change keys, use Settings → Advanced → Keyboard keys.
 
 The bar being played flashes on every click, brighter on the first beat, for when the click is hard to hear
-over the drums. The timing check flashes too. Turn it off under Settings → Lessons.
+over the drums. The timing check flashes too.
 
 The note bar under the lesson is the drum notation key: each piece of the kit at its place on a five-line
 staff, lighting up when you hit it.

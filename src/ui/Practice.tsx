@@ -30,7 +30,6 @@ function makePlan(): Plan {
     settling: !!focus && (states.find((s) => s.id === focus)?.bars ?? 0) < MIN_BARS,
     familiar: states.filter((s) => s.state === 'mastered').map((s) => s.id),
     bars: settings.lessonBars,
-    preferMusical: settings.preferMusical,
     seed: randomSeed(),
   });
 }
@@ -59,7 +58,7 @@ export function Practice() {
     if (runner.current) return;
     planPlayed.current = false;
     setPlan(makePlan());
-  }, [progress.tempo, progress.overrides, settings.lessonBars, settings.preferMusical, settings.toleranceMs]);
+  }, [progress.tempo, progress.overrides, settings.lessonBars, settings.toleranceMs]);
 
   const finish = (summary: NonNullable<Parameters<Runner['onDone']>[0]>) => {
     const bpm = summary.bpm;
@@ -226,7 +225,6 @@ export function Practice() {
               extras={snap?.extras ?? {}}
               bpm={progress.tempo}
               playing={running && snap!.phase === 'playing'}
-              flash={settings.visualClick}
               playhead={playhead}
             />
             {snap?.phase === 'countin' && snap.count !== null && <div class="count-in" aria-live="assertive">{snap.count}</div>}

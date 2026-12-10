@@ -54,7 +54,7 @@ export function Calibration({ onSkip }: { onSkip?: () => void }) {
       setBeat(p < 0 ? 0 : Math.floor(p / BEAT_MS) + 1);
       // Flash with the click, timed to when it is heard, as lessons do.
       const into = ((p % BEAT_MS) + BEAT_MS) % BEAT_MS;
-      light.current?.classList.toggle('on', store.get().settings.visualClick && into < BEAT_MS * 0.2);
+      light.current?.classList.toggle('on', into < BEAT_MS * 0.2);
       frame = requestAnimationFrame(tick);
     };
     cancel.current = () => {
@@ -69,7 +69,7 @@ export function Calibration({ onSkip }: { onSkip?: () => void }) {
   if (beat !== null) {
     return (
       <div class="calibration">
-        {store.get().settings.visualClick && <span ref={light} class="beat-light" aria-hidden="true" />}
+        <span ref={light} class="beat-light" aria-hidden="true" />
         <p class="big" data-testid="calibration-status">
           {beat === 0 ? t('Listen to the count-in…') : t('Hit any pad on every click · {n} of {m}', { n: beat, m: BEATS })}
         </p>

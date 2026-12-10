@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 
-type Glyph = 'hihat' | 'crash' | 'ride' | 'snare' | 'tom' | 'kick' | 'pedal' | 'fill' | 'linear';
+type Glyph = 'hihat' | 'crash' | 'ride' | 'snare' | 'tom' | 'kick' | 'pedal' | 'fill';
 
 const stand = <path d="M12 12v9M8.5 21h7" />;
 
@@ -58,14 +58,6 @@ const GLYPHS: Record<Glyph, JSX.Element> = {
       <circle cx="19" cy="17" r="2.4" fill="currentColor" />
     </>
   ),
-  linear: (
-    <>
-      <circle cx="4.5" cy="8" r="2.2" fill="currentColor" />
-      <circle cx="9.5" cy="16" r="2.2" fill="currentColor" />
-      <circle cx="14.5" cy="8" r="2.2" fill="currentColor" />
-      <circle cx="19.5" cy="16" r="2.2" fill="currentColor" />
-    </>
-  ),
 };
 
 /** Each element as a piece of the kit plus the notation mark that sets it apart. */
@@ -83,8 +75,7 @@ const ELEMENT_ICONS: Record<string, { glyph: Glyph; mark?: string }> = {
   'tom-mid': { glyph: 'tom', mark: '2' },
   'tom-floor': { glyph: 'tom', mark: '3' },
   'fill-beat': { glyph: 'fill', mark: '1' },
-  'fill-two': { glyph: 'fill', mark: '2' },
-  'fill-bar': { glyph: 'fill', mark: '4' },
+  'fill-long': { glyph: 'fill', mark: '2+' },
   open: { glyph: 'hihat', mark: 'o' },
   ride: { glyph: 'ride' },
   ghost: { glyph: 'snare', mark: '( )' },
@@ -93,9 +84,7 @@ const ELEMENT_ICONS: Record<string, { glyph: Glyph; mark?: string }> = {
   dkick: { glyph: 'kick', mark: '2' },
   trip: { glyph: 'snare', mark: '3' },
   shuffle: { glyph: 'snare', mark: '♩♪' },
-  flam: { glyph: 'snare', mark: '♪' },
-  drag: { glyph: 'snare', mark: '♪♪' },
-  linear: { glyph: 'linear' },
+  grace: { glyph: 'snare', mark: '♪' },
 };
 
 export function ElementIcon({ id }: { id: string }) {

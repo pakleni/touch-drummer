@@ -62,6 +62,14 @@ export const GROOVES: Record<string, Lanes[]> = {
     { hihat: 'xxxxxx-x', crash: '------x-', snare: S, kick: 'x---x-x-' },
     { hihat: 'xxxx-xx-', crash: '----x--x', snare: S, kick: 'x---x--x' },
     { hihat: 'xxxxx-xx', crash: '-----x--', snare: S, kick: 'x---xx--' },
+    // on 2 or 4 with the snare
+    { hihat: 'xx-xxxxx', crash: '--x-----', snare: S, kick: 'x---x---' },
+    { hihat: 'xxxxxx-x', crash: '------x-', snare: S, kick: 'x---x---' },
+    { hihat: 'xx-xxxxx', crash: '--x-----', snare: S, kick: 'x--xx---' },
+    { hihat: 'xxxxxx-x', crash: '------x-', snare: S, kick: 'x---xx--' },
+    // with nothing under it
+    { hihat: '-xxxxxxx', crash: 'x-------', snare: S, kick: '-x--x---' },
+    { hihat: 'xxxx-xxx', crash: '----x---', snare: S, kick: 'x----x--' },
   ],
   'snare-and': [
     beat('x---x---', '-xx---x-'),
@@ -89,6 +97,9 @@ export const GROOVES: Record<string, Lanes[]> = {
     wide('x-x-------x---x-', B, H16),
     wide('x-------x-------', '----x-----x-x---', 'xxxx-xxxxx-x-xxx'),
     wide('x-----x---x-----', '----x-------x-x-', 'xxxx-xxxxxxx-x-x'),
+    // one limb at a time
+    { hihat: '-x-x-x-x-x-x-x-x', snare: '----x-------x---', kick: 'x-x-----x-x-----' },
+    { hihat: '-x-x--xx-x-x--xx', snare: '----x-------x---', kick: 'x-x-----x-x-----' },
   ],
   'kick-ea': [
     wide('x------x--x-----'),
@@ -110,6 +121,8 @@ export const GROOVES: Record<string, Lanes[]> = {
     wide('x------x-x------', B, H16),
     wide('x--x--x-x-------', B, H16),
     wide('x-------x----x--', B, H16),
+    // one limb at a time
+    { hihat: '-xx--xx--xx--xx-', snare: '----x-------x---', kick: 'x--x----x--x----' },
   ],
   snare16: [
     wide('x-x-----x-------', '----x-------xxxx', 'x-x-x-x-x-x-----'),
@@ -218,6 +231,10 @@ export const GROOVES: Record<string, Lanes[]> = {
     { hihat: 'x-x-x-x-x-x-x---', openhat: '--------------x-', snare: '----x--g----x--g', kick: 'x-------x-------' },
     { hihat: 'x-x-x---x-x-x-x-', openhat: '------x---------', snare: '---gx-------x---', kick: 'x-------x-x-----' },
     { hihat: 'x-x-x-x---x-x-x-', openhat: '--------x-------', snare: '----x--g----x--g', kick: 'x-----x-x-------' },
+    // one limb at a time
+    { hihat: '-xx--x---xx--x--', snare: '----x--g----x--g', kick: 'x--x--x-x--x--x-' },
+    { hihat: '-x-x---x-x-x---x', snare: '----x-g-----x-g-', kick: 'x-x--x--x-x--x--' },
+    { ride: '-x-x--x--x-x--x-', snare: '----x--g----x--g', kick: 'x-x-----x-x-----' },
   ],
   accent: [
     beat('x---x---', S, 'XxXxXxXx'),
@@ -265,6 +282,9 @@ export const GROOVES: Record<string, Lanes[]> = {
     wide('xx----x-x-------'),
     wide('x-----x-xx------'),
     ride('x--------xx-----', B, W),
+    // one limb at a time
+    { hihat: '--xx--xx--xx--xx', snare: '----x-------x---', kick: 'xx------xx------' },
+    { hihat: '--x--x---x-x--x-', snare: '----x-------x---', kick: 'x------xx-x----x' },
   ],
   trip: [
     beat('x---x-x-----', '---x-----x--', 'xxxxxxxxxxxx'),
@@ -301,7 +321,7 @@ export const GROOVES: Record<string, Lanes[]> = {
     beat('x----x-x----', '---xg--g-x--', 'x-xx-xx-xx-x'),
     beat('x-----x-----', '-g-xg--g-xg-', 'x-xx-xx-xx-x'),
   ],
-  flam: [
+  grace: [
     beat('x---x---', '--f---x-'),
     beat('x---x---', '--x---f-'),
     beat('x--xx---', '--f---f-'),
@@ -311,32 +331,21 @@ export const GROOVES: Record<string, Lanes[]> = {
     beat('x---x---', '--f--xf-'),
     ride('x---x---', '--f---f-'),
     wide('x-------x-x-----', '----f-------f---', H16),
-  ],
-  drag: [
+    beat('x--x----', '--f---x-'),
+    beat('x----x--', '--f---x-'),
+    beat('x---x--x', '--f---x-'),
+    beat('x--x----', '--x---f-'),
+    crash('x---x---', '--x---f-'),
+    ride('x--x-x--', '--f---f-'),
+    ride('x---x---', '--x---f-'),
+    wide('x-----x-x-------', '----f-------x---'),
+    wide('x-x-----x-------', '----x-------f---'),
+    // drags, about one grace-note bar in four
     beat('x--x----', '--d---x-'),
-    ride('x--x-x--', '--d---f-'),
-    beat('x--xx---', '--d---d-'),
-    beat('x----x--', '--d---x-'),
     crash('x---x---', '--d---d-'),
-    ride('x---x---', '--x---d-'),
     wide('x-------x-x-----', '----d-------d---'),
-    beat('x--x----', '--x---d-'),
     beat('x----x--', '--d---d-'),
-    beat('x---x--x', '--d---x-'),
-    crash('x---x---', '--x---d-'),
-    ride('x--x-x--', '--d---d-'),
-    wide('x-----x-x-------', '----d-------x---'),
-    wide('x-x-----x-------', '----x-------d---'),
-  ],
-  linear: [
-    { hihat: '-x-x-x-x-x-x-x-x', snare: '----x-------x---', kick: 'x-x-----x-x-----' },
-    { hihat: '-xx--xx--xx--xx-', snare: '----x-------x---', kick: 'x--x----x--x----' },
-    { hihat: '-x-x--xx-x-x--xx', snare: '----x-------x---', kick: 'x-x-----x-x-----' },
-    { hihat: '-xx--x---xx--x--', snare: '----x--g----x--g', kick: 'x--x--x-x--x--x-' },
-    { hihat: '--xx--xx--xx--xx', snare: '----x-------x---', kick: 'xx------xx------' },
-    { hihat: '-x-x---x-x-x---x', snare: '----x-g-----x-g-', kick: 'x-x--x--x-x--x--' },
-    { ride: '-x-x--x--x-x--x-', snare: '----x--g----x--g', kick: 'x-x-----x-x-----' },
-    { hihat: '--x--x---x-x--x-', snare: '----x-------x---', kick: 'x------xx-x----x' },
+    ride('x--x-x--', '--d---f-'),
   ],
 };
 

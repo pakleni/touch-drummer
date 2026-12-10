@@ -94,13 +94,13 @@ test('ghost notes and accents are judged on velocity', () => {
 });
 
 test('a flam needs its grace note', () => {
-  const b = bar(note(12, 'snare', 'normal', ['flam'], 1));
+  const b = bar(note(12, 'snare', 'normal', ['grace'], 1));
   const both = gradeBar(b, [hit(565, 'snare', 60), hit(600, 'snare')], BPM);
   assert.ok(both.passed);
   assert.equal(both.results.length, 2);
   assert.equal(gradeBar(b, [hit(600, 'snare')], BPM).passed, false, 'the grace note is missing');
   // A drag has two.
-  const drag = bar(note(12, 'snare', 'normal', ['flam'], 2));
+  const drag = bar(note(12, 'snare', 'normal', ['grace'], 2));
   assert.equal(gradeBar(drag, [hit(530, 'snare'), hit(565, 'snare'), hit(600, 'snare')], BPM).passed, true);
 });
 

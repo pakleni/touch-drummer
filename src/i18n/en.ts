@@ -55,9 +55,6 @@ export const en = {
   'Close the hi-hat crisply with your left foot and keep it steady under your hands.': 'Close the hi-hat crisply with your left foot and keep it steady under your hands.',
   'Kick doubles': 'Kick doubles',
   'Play both notes with one foot, letting the beater rebound and pushing again at once.': 'Play both notes with one foot, letting the beater rebound and pushing again at once.',
-  'Hold one stick low and the other high and drop them together, so the quiet note lands just first.': 'Hold one stick low and the other high and drop them together, so the quiet note lands just first.',
-  Linear: 'Linear',
-  'Only one limb plays at a time, so hear it as a single line passed between hands and feet.': 'Only one limb plays at a time, so hear it as a single line passed between hands and feet.',
 
   // Practice
   Lesson: 'Lesson',
@@ -179,8 +176,6 @@ export const en = {
   'Daily goal': 'Daily goal',
   '{n} minutes': '{n} minutes',
   'Timing tolerance': 'Timing tolerance',
-  'Prefer musical bars': 'Prefer musical bars',
-  'Use hand-written grooves first, and generate bars only to fill gaps and target weak skills.': 'Use hand-written grooves first, and generate bars only to fill gaps and target weak skills.',
   'Pad buttons': 'Pad buttons',
   'Between lessons, these pads work as buttons. With no kit, the same keys on the keyboard do.':
     'Between lessons, these pads work as buttons. With no kit, the same keys on the keyboard do.',
@@ -244,9 +239,6 @@ export const en = {
   'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.':
     'Firefox only finds a kit that was plugged in before it started. After plugging your kit in or out, restart Firefox.',
   'Firefox needs a restart to find a newly plugged-in kit': 'Firefox needs a restart to find a newly plugged-in kit',
-  'Flash on every click': 'Flash on every click',
-  'For when the click is hard to hear over your drums. The timing check flashes too.':
-    'For when the click is hard to hear over your drums. The timing check flashes too.',
   'Timing': 'Timing',
   'Steadiness': 'Steadiness',
   'Mistakes': 'Mistakes',
@@ -283,18 +275,15 @@ export const en = {
   'Walk from the high tom down to the mid tom, alternating hands without rushing.': 'Walk from the high tom down to the mid tom, alternating hands without rushing.',
   'Turn from the hips to reach the floor tom, and keep your hands alternating.': 'Turn from the hips to reach the floor tom, and keep your hands alternating.',
   'One-beat fills': 'One-beat fills',
-  'Two-beat fills': 'Two-beat fills',
-  'Bar-long fills': 'Bar-long fills',
   'Fit one beat of fill in just before the barline, then come back in on the 1.': 'Fit one beat of fill in just before the barline, then come back in on the 1.',
-  'Start the fill on beat 3, keep the tempo through it, and come back in on the 1.': 'Start the fill on beat 3, keep the tempo through it, and come back in on the 1.',
-  'Let the fill take the whole bar and still come back in on the next 1 on time.': 'Let the fill take the whole bar and still come back in on the next 1 on time.',
   'Triplets': 'Triplets',
   'Shuffle': 'Shuffle',
-  'Flams': 'Flams',
-  'Drags': 'Drags',
   'Count "1-trip-let" on every beat and play all three notes evenly.': 'Count "1-trip-let" on every beat and play all three notes evenly.',
   'Count "1-trip-let" and skip the middle note, so the second note lands late.': 'Count "1-trip-let" and skip the middle note, so the second note lands late.',
-  'Play two quiet notes just before the main stroke, letting the stick bounce for the second.': 'Play two quiet notes just before the main stroke, letting the stick bounce for the second.',
   'Crash hits': 'Crash hits',
-  'Hit the crash together with the kick on the beat, then drop straight back into the groove.': 'Hit the crash together with the kick on the beat, then drop straight back into the groove.',
+  'Usually with the kick on 1. Wherever the crash falls, drop straight back into the groove.': 'Usually with the kick on 1. Wherever the crash falls, drop straight back into the groove.',
+  'Long fills': 'Long fills',
+  'Start on beat 3 or earlier, keep the tempo through the fill, and come back in on the next 1.': 'Start on beat 3 or earlier, keep the tempo through the fill, and come back in on the next 1.',
+  'Grace notes': 'Grace notes',
+  'Drop the quiet notes from low down just before the main stroke: one for a flam, two for a drag.': 'Drop the quiet notes from low down just before the main stroke: one for a flam, two for a drag.',
 };
