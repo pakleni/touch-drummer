@@ -61,6 +61,13 @@ test('no phrase is written twice', () => {
   }
 });
 
+test('a crash that keeps the time takes the place of the other cymbals', () => {
+  const bar = (lanes: Record<string, string>) => parsePhrase({ id: 't', lanes })[0]!;
+  assert.ok(isPlayable(bar({ crash: 'xxxxxxxx', snare: '--x---x-', kick: 'x---x---' })));
+  assert.ok(!isPlayable(bar({ crash: 'xxxxxxxx', hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x---x---' })));
+  assert.ok(!isPlayable(bar({ crash: 'xxxxxxxx', ride: 'xxxxxxxx', snare: '--x---x-', kick: 'x---x---' })));
+});
+
 test('no cymbal is written where both hands are busy', () => {
   const bar = (lanes: Record<string, string>) => parsePhrase({ id: 't', lanes })[0]!;
   const run = { snare: '----x-------xxxx', kick: 'x-------x-------' };
@@ -83,14 +90,21 @@ test('elements are tagged by what is played', () => {
   assert.ok(tags('crash-1').includes('crash1'));
   assert.ok(tags('hat16-1').includes('hat16') && !tags('hat16-1').includes('hat8'));
   assert.ok(tags('ghost-1').includes('ghost'));
-  assert.ok(tags('shuffle-1').includes('trip'));
-  assert.ok(tags('flam-1').includes('flam'));
+  assert.ok(tags('trip-1').includes('trip') && !tags('trip-1').includes('shuffle'));
+  assert.ok(tags('shuffle-1').includes('shuffle') && !tags('shuffle-1').includes('trip'));
+  assert.ok(tags('flam-1').includes('flam') && !tags('flam-1').includes('drag'));
+  assert.ok(tags('flam-2').includes('drag') && !tags('flam-2').includes('flam'));
   assert.ok(tags('linear-1').includes('linear'));
   assert.ok(tags('dkick-1').includes('dkick'));
-  assert.ok(tags('fill-8').includes('fill'));
+  assert.ok(tags('crash-ride+1').includes('crash-ride') && !tags('crash-ride+1').includes('crash1'));
+  assert.ok(tags('crash-beat+1').includes('crash-beat'));
+  // A fill is tagged by how much of the bar it takes.
+  assert.ok(tags('fill-8').includes('fill-two'));
+  assert.ok(tags('fill-16').includes('fill-beat'));
+  assert.ok(tags('fill-full').includes('fill-bar'));
   // The crash that resolves a fill belongs to the fill as well as to "crash on 1".
   const resolve = PHRASES.find((p) => p[0]!.source === 'fill-8')![1]!;
-  assert.deepEqual(resolve.notes.find((n) => n.inst === 'crash')!.els.sort(), ['crash1', 'fill']);
+  assert.deepEqual(resolve.notes.find((n) => n.inst === 'crash')!.els.sort(), ['crash1', 'fill-two']);
 });
 
 test('fill phrases are a fill bar followed by a resolving bar', () => {
@@ -105,7 +119,7 @@ test('fill phrases are a fill bar followed by a resolving bar', () => {
 
 test('generated bars only use unlocked elements and contain the target', () => {
   for (const e of ELEMENTS) {
-    if (e.id === 'fill') continue;
+    if (e.id.startsWith('fill-')) continue;
     const unlocked = upTo(e.id);
     for (let seed = 0; seed < 60; seed++) {
       const bar = generateBar(makeRng(seed), unlocked, e.id);
@@ -128,7 +142,7 @@ test('with only the starting elements, generated bars stay simple', () => {
 
 test('generated fills resolve onto a crash and respect what is unlocked', () => {
   for (let seed = 0; seed < 80; seed++) {
-    const unlocked = seed % 2 ? ALL : upTo('fill');
+    const unlocked = seed % 2 ? ALL : upTo('fill-bar');
     const phrase = generateFill(makeRng(seed), unlocked)!;
     assert.ok(phrase, `no fill for seed ${seed}`);
     const [fill, resolve] = phrase as [Bar, Bar];
@@ -171,6 +185,25 @@ test('lessons only use unlocked elements and lean on the weak one', () => {
   assert.ok(withTarget >= 55, `kick-and appeared in only ${withTarget} of 60 lessons`);
 });
 
+test('a written fill lands on any crash-on-1 bar, not only the one it was written with', () => {
+  const unlocked = ELEMENTS.map((e) => e.id);
+  const weights = Object.fromEntries(unlocked.map((e) => [e, 1]));
+  const seen = new Set<string>();
+  for (let seed = 0; seed < 120; seed++) {
+    const plan = planLesson({ unlocked, weights, bars: 8, preferMusical: true, seed, focus: 'fill-two' });
+    for (const unit of plan.units.filter((u) => u.length === 2 && u[0]!.source !== 'gen-fill')) {
+      const [fill, land] = unit as [Bar, Bar];
+      assert.ok(fill.fillFrom !== undefined);
+      const crash = land.notes.find((n) => n.inst === 'crash' && n.tick === 0)!;
+      assert.ok(crash && land.notes.some((n) => n.inst === 'kick' && n.tick === 0), 'the landing is a crash and kick on 1');
+      assert.ok(crash.els.includes('crash1'), 'it still counts as crash on 1');
+      assert.ok(crash.els.some((e) => e.startsWith('fill-')), 'and as part of the fill');
+      seen.add(JSON.stringify(land.notes.map((n) => [n.tick, n.inst])));
+    }
+  }
+  assert.ok(seen.size >= 8, `only ${seen.size} different landing bars`);
+});
+
 test('the focus is in the first bar and never missing from two bars in a row', () => {
   const weights = Object.fromEntries(ELEMENTS.map((e) => [e.id, 1]));
   let broken = 0;
@@ -187,7 +220,7 @@ test('the focus is in the first bar and never missing from two bars in a row', (
         lessons++;
         if (!has[0] || has.some((h, i) => !h && i > 0 && !has[i - 1]) || has.filter(Boolean).length * 2 < bars) {
           // A two-bar fill can't fit into the last bar, so that one bar may go without.
-          if (el.id === 'fill' && has.slice(0, -1).every((h, i) => h || has[i - 1] || has[i + 1])) continue;
+          if (el.id.startsWith('fill-') && has.slice(0, -1).every((h, i) => h || has[i - 1] || has[i + 1])) continue;
           broken++;
         }
       }

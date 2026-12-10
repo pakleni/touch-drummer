@@ -1,9 +1,15 @@
-import { type Bar, FEET, type Instrument, type Note, PPQ, TOMS } from './music.ts';
+import { BAR, type Bar, FEET, type Instrument, type Note, PPQ, TOMS } from './music.ts';
 
 export interface Element {
   id: string;
   name: string;
   hint: string;
+}
+
+/** The fill skill for a fill that starts at `fillFrom` ticks into the bar: by how much of the bar it takes. */
+export function fillSkill(fillFrom: number): string {
+  const beats = (BAR - fillFrom) / PPQ;
+  return beats <= 1 ? 'fill-beat' : beats <= 3 ? 'fill-two' : 'fill-bar';
 }
 
 /** The skill each tom is, for the strokes on it. */
@@ -23,15 +29,21 @@ export const ELEMENTS: Element[] = [
   { id: 'tom-high', name: 'High tom', hint: 'Move to the high tom early and play it as relaxed as the snare, right hand first.' },
   { id: 'tom-mid', name: 'Mid tom', hint: 'Walk from the high tom down to the mid tom, alternating hands without rushing.' },
   { id: 'tom-floor', name: 'Floor tom', hint: 'Turn from the hips to reach the floor tom, and keep your hands alternating.' },
-  { id: 'fill', name: 'Fills resolving to crash', hint: 'Keep the tempo through the fill and land the crash and kick together on the next 1.' },
+  { id: 'fill-beat', name: 'One-beat fills', hint: 'Fit one beat of fill in just before the barline, then come back in on the 1.' },
+  { id: 'fill-two', name: 'Two-beat fills', hint: 'Start the fill on beat 3, keep the tempo through it, and come back in on the 1.' },
+  { id: 'fill-bar', name: 'Bar-long fills', hint: 'Let the fill take the whole bar and still come back in on the next 1 on time.' },
   { id: 'open', name: 'Open hi-hat', hint: 'Lift your left foot to let the hi-hat ring, and close it again on the next hi-hat note.' },
   { id: 'ride', name: 'Ride / bell', hint: 'Move your right hand to the ride and keep the same even pulse you had on the hi-hat.' },
+  { id: 'crash-ride', name: 'Crash ride', hint: 'Play the same steady eighths you play on the ride, but on the crash.' },
+  { id: 'crash-beat', name: 'Crash hits', hint: 'Hit the crash together with the kick on the beat, then drop straight back into the groove.' },
   { id: 'ghost', name: 'Ghost notes', hint: 'Drop the stick from just above the head, so ghost notes stay far quieter than the backbeat.' },
   { id: 'accent', name: 'Accents', hint: 'Lift the stick higher for accents and keep every other stroke low.' },
   { id: 'pedal', name: 'Hi-hat foot', hint: 'Close the hi-hat crisply with your left foot and keep it steady under your hands.' },
   { id: 'dkick', name: 'Kick doubles', hint: 'Play both notes with one foot, letting the beater rebound and pushing again at once.' },
-  { id: 'trip', name: 'Triplets / shuffle', hint: 'Count "1-trip-let" on every beat, and for a shuffle leave out the middle note.' },
-  { id: 'flam', name: 'Flams / drags', hint: 'Hold one stick low and the other high and drop them together, so the quiet note lands just first.' },
+  { id: 'trip', name: 'Triplets', hint: 'Count "1-trip-let" on every beat and play all three notes evenly.' },
+  { id: 'shuffle', name: 'Shuffle', hint: 'Count "1-trip-let" and skip the middle note, so the second note lands late.' },
+  { id: 'flam', name: 'Flams', hint: 'Hold one stick low and the other high and drop them together, so the quiet note lands just first.' },
+  { id: 'drag', name: 'Drags', hint: 'Play two quiet notes just before the main stroke, letting the stick bounce for the second.' },
   { id: 'linear', name: 'Linear', hint: 'Only one limb plays at a time, so hear it as a single line passed between hands and feet.' },
 ];
 
@@ -60,11 +72,17 @@ function chains(ticks: number[]): number[][] {
  * generated bars are tagged the same way, so the rest of the app can trust the tags.
  * Pass `resolve` for the bar that follows a fill, whose crash belongs to the fill.
  */
-export function tagBar(bar: Bar, { resolve = false } = {}): void {
+export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
   const fillAt = bar.fillFrom ?? Infinity;
   const groove = bar.notes.filter((n) => n.tick < fillAt);
   const p = (tick: number) => tick % PPQ;
   const triplet = groove.some((n) => p(n.tick) === 4 || p(n.tick) === 8);
+  // A cymbal on the middle triplet note is straight triplets; on the first and third only, a shuffle.
+  const middle = groove.some((n) => ['hihat', 'openhat', 'ride'].includes(n.inst) && p(n.tick) === 4);
+  const last = groove.some((n) => ['hihat', 'openhat', 'ride'].includes(n.inst) && p(n.tick) === 8);
+  // Four or more crashes in a bar keep the time: the crash is ridden, not struck.
+  const crashRide = groove.filter((n) => n.inst === 'crash').length >= 4;
+  const tripletSkill = !middle && last ? 'shuffle' : 'trip';
   const sixteenthCymbal = groove.some(
     (n) => (n.inst === 'hihat' || n.inst === 'openhat' || n.inst === 'ride') && (p(n.tick) === 3 || p(n.tick) === 9),
   );
@@ -84,12 +102,12 @@ export function tagBar(bar: Bar, { resolve = false } = {}): void {
     const e = new Set<string>();
     const pos = p(n.tick);
     if (n.tick >= fillAt) {
-      e.add('fill');
+      e.add(fillSkill(fillAt));
       if (TOM_SKILL[n.inst]) e.add(TOM_SKILL[n.inst]!);
       if (n.inst === 'snare' && inSnareRun(n.tick)) e.add('snare16');
       if (pos === 4 || pos === 8) e.add('trip');
     } else if (triplet && pos % 4 === 0) {
-      e.add('trip');
+      e.add(tripletSkill);
     } else if (TOM_SKILL[n.inst]) {
       e.add(TOM_SKILL[n.inst]!);
     } else {
@@ -107,7 +125,7 @@ export function tagBar(bar: Bar, { resolve = false } = {}): void {
           e.add('pedal');
           break;
         case 'crash':
-          if (n.tick === 0) e.add('crash1');
+          e.add(crashRide ? 'crash-ride' : n.tick === 0 ? 'crash1' : 'crash-beat');
           break;
         case 'kick':
           if (pos === 0) e.add('kick13');
@@ -124,13 +142,13 @@ export function tagBar(bar: Bar, { resolve = false } = {}): void {
     }
     if (n.dyn === 'ghost') e.add('ghost');
     if (n.dyn === 'accent') e.add('accent');
-    if (n.grace) e.add('flam');
+    if (n.grace) e.add(n.grace === 2 ? 'drag' : 'flam');
     if (n.inst === 'kick' && n.tick < fillAt) {
       const run = kickRun(n.tick);
       if (run === 2) e.add('dkick');
     }
     if (linear) e.add('linear');
-    if (resolve && n.inst === 'crash' && n.tick === 0) e.add('fill');
+    if (resolve && n.inst === 'crash' && n.tick === 0) e.add(resolve);
     n.els = [...e];
   }
 }
@@ -165,6 +183,8 @@ export function isPlayable(bar: Bar): boolean {
   }
   const has = (i: Instrument) => bar.notes.some((n) => n.inst === i);
   if (has('ride') && (has('hihat') || has('openhat'))) return false;
+  // A crash that keeps the time takes the place of the other cymbals.
+  if (bar.notes.filter((n) => n.inst === 'crash').length >= 4 && (has('ride') || has('hihat') || has('openhat'))) return false;
   // Three kicks in a row need a second pedal, which a standard kit doesn't have.
   if (chains(bar.notes.filter((n) => n.inst === 'kick').map((n) => n.tick)).some((c) => c.length > 2)) return false;
   return !handClashes(bar.notes).length;

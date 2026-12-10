@@ -377,7 +377,7 @@ try {
     const input = { id: 'kit-1', name: 'Test Kit', state: 'connected', onmidimessage: null };
     navigator.requestMIDIAccess = async () => ({ inputs: new Map([[input.id, input]]), onstatechange: null });
     window.__send = (note, velocity, timeStamp) => input.onmidimessage?.({ data: [0x99, note, velocity], timeStamp });
-    const overrides = Object.fromEntries(['kick-and','crash1','snare-and','hat16','kick-ea','snare16','tom-high','tom-mid','tom-floor','fill','open','ride','ghost','accent','pedal','dkick','trip','flam','linear'].map((id) => [id, 'unlocked']));
+    const overrides = Object.fromEntries(['kick-and','crash1','snare-and','hat16','kick-ea','snare16','tom-high','tom-mid','tom-floor','fill-beat','fill-two','fill-bar','open','ride','crash-ride','crash-beat','ghost','accent','pedal','dkick','trip','shuffle','flam','drag','linear'].map((id) => [id, 'unlocked']));
     localStorage.setItem('touch-drummer', JSON.stringify({
       version: 2,
       settings: { calibration: 'skipped', lessonBars: 16, preferMusical: true },

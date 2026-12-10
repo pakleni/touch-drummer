@@ -15,7 +15,7 @@ import { zh } from './zh.ts';
 
 export type Key = Exclude<keyof typeof en, `${string}|${string}`>;
 /** A translation: every key, plus plural forms as `key|few` and so on where the language needs them. */
-export type Dict = Record<Key, string> & Record<string, string>;
+export type Dict = Partial<Record<Key, string>> & Record<string, string>;
 
 /** The ten most spoken languages, plus German and Serbian, each named in itself. */
 export const LANGUAGES = [

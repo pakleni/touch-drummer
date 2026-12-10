@@ -53,7 +53,7 @@ export function expand(bar: Bar, bpm: number): Expected[] {
   for (const note of bar.notes) {
     const time = tickToMs(note.tick, bpm);
     for (let g = 1; g <= (note.grace ?? 0); g++) {
-      out.push({ note, grace: true, time: time - (note.grace! - g + 1) * GRACE_GAP_MS, els: ['flam'] });
+      out.push({ note, grace: true, time: time - (note.grace! - g + 1) * GRACE_GAP_MS, els: [note.grace === 2 ? 'drag' : 'flam'] });
     }
     out.push({ note, grace: false, time, els: note.els });
   }

@@ -1,5 +1,5 @@
 import { BAR, type Bar, type Dynamic, type Instrument, type Note, type Phrase, PPQ, sortNotes } from './music.ts';
-import { tagBar } from './elements.ts';
+import { fillSkill, tagBar } from './elements.ts';
 import { FILLS, GROOVES, RESOLVES } from './grooves.ts';
 
 /**
@@ -44,7 +44,7 @@ export function parsePhrase(spec: PhraseSpec): Phrase {
   if (spec.fillFrom !== undefined) bars[0]!.fillFrom = (spec.fillFrom - 1) * PPQ;
   bars.forEach((bar, i) => {
     sortNotes(bar.notes);
-    tagBar(bar, { resolve: spec.fillFrom !== undefined && i === 1 });
+    tagBar(bar, { resolve: spec.fillFrom !== undefined && i === 1 ? fillSkill(bars[0]!.fillFrom!) : undefined });
   });
   return bars;
 }
@@ -120,7 +120,14 @@ export const SPECS: PhraseSpec[] = [
   { id: 'linear-2', lanes: { hihat: '-xxx--x--xxx--x-', snare: '----x--g----x--g', kick: 'x----x--x----x--' } },
   // The rest, filed by element in grooves.ts. "+" marks them as held to that element.
   ...Object.entries(GROOVES).flatMap(([element, list]) => list.map((lanes, i) => ({ id: `${element}+${i + 1}`, lanes }))),
-  ...FILLS.map((fill, i) => ({ id: `fill+${i + 1}`, ...fill })),
+  ...(() => {
+    const counts: Record<string, number> = {};
+    return FILLS.map((fill) => {
+      const skill = fillSkill((fill.fillFrom - 1) * PPQ);
+      counts[skill] = (counts[skill] ?? 0) + 1;
+      return { id: `${skill}+${counts[skill]}`, ...fill };
+    });
+  })(),
 ];
 
 /** Every curated phrase, tagged and ready to use. */

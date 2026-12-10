@@ -324,7 +324,7 @@ export function completeProgress(p: Progress & { daily?: { date?: string; second
 }
 
 /** Skills that have been renamed or split, as they were called in older saves. */
-const RENAMED: Record<string, string> = { toms: 'tom-high' };
+const RENAMED: Record<string, string> = { toms: 'tom-high', fill: 'fill-beat' };
 
 function renameSkills(p: Progress): Progress {
   const move = <T,>(byId: Record<string, T>): Record<string, T> =>
