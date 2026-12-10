@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { ELEMENTS } from '../src/core/elements.ts';
 import {
   addPlayTime,
+  completeProgress,
+  reviveProgress,
+  practiceCalendar,
   applyLesson,
   bestStreak,
   elementStates,
@@ -198,7 +201,7 @@ test('the focus is an unjudged skill first, then the one furthest from mastery',
   assert.equal(focusOf(elementStates(p, 100, TOL)), 'snare-and', 'a newly opened one still comes first');
   p = master(p, 100, ['snare-and']);
   assert.equal(focusOf(elementStates(p, 100, TOL)), 'snare24', 'then the one that slipped');
-  assert.equal(focusOf(elementStates(master(newProgress(), 100, ids(20)), 100, TOL)), null, 'nothing left');
+  assert.equal(focusOf(elementStates(master(newProgress(), 100, ids(ELEMENTS.length)), 100, TOL)), null, 'nothing left');
 });
 
 test('weak skills come up most, unjudged ones a lot, mastered ones still sometimes', () => {
@@ -218,6 +221,50 @@ test('streaks count lessons in a row without a bar with a mistake', () => {
   assert.equal(streak(p), 2);
   assert.equal(bestStreak(p), 3);
   assert.equal(streak(newProgress()), 0);
+});
+
+test('every day played is kept, and the calendar shades it by the goal', () => {
+  const day = (offset: number) => new Date(2026, 11, 10 + offset, 12).getTime();
+  let p = newProgress();
+  p = addPlayTime(p, 700, day(-300)); // long ago, past the 26 weeks shown
+  p = addPlayTime(p, 1200, day(-2));
+  p = addPlayTime(p, 150, day(0));
+  const { weeks, practised } = practiceCalendar(p, 600, day(0), 1);
+  const all = weeks.flat();
+  assert.equal(practised, 3);
+  assert.equal(all.find((d) => d.date === '2026-12-08')!.level, 4, 'twice the goal');
+  assert.equal(all.find((d) => d.date === '2026-12-10')!.level, 2, 'a quarter to a half of the goal');
+  assert.equal(all.find((d) => d.date === '2026-12-09')!.level, 0);
+  assert.ok(weeks.length <= 26 && weeks.every((w) => w.length === 7));
+  assert.equal(weeks[0]![0]!.date, '2026-06-15', '26 weeks at most, so the oldest day is not shown');
+  assert.ok(all.find((d) => d.date === '2026-12-11')!.future);
+  assert.equal(weeks.at(-1)![0]!.date, '2026-12-07', 'weeks start on Monday');
+  assert.equal(practiceCalendar(p, 600, day(0), 0).weeks.at(-1)![0]!.date, '2026-12-06', 'or on Sunday');
+});
+
+test('a save from before the toms were split keeps its tom progress on the high tom', () => {
+  const stat = { off: 3, sq: 40, tw: 1, err: 0.05, ew: 1, bars: 20, mastered: true };
+  const old = { ...newProgress(), elements: { toms: { '80': stat } }, overrides: { toms: 'unlocked' as const }, opened: { toms: 80 }, history: [{ at: 1, bpm: 80, bars: 8, attempts: 8, failed: 0, accuracy: 1, seconds: 30, elements: { toms: { n: 4, ok: 4, bars: 2, err: 0 } } }] };
+  const p = reviveProgress(old as never);
+  assert.deepEqual(p.elements['tom-high'], { '80': stat });
+  assert.equal(p.elements.toms, undefined);
+  assert.equal(p.overrides['tom-high'], 'unlocked');
+  assert.equal(p.opened['tom-high'], 80);
+  assert.ok(p.history[0]!.elements['tom-high']);
+});
+
+test('older saves get their days and lesson count from the history', () => {
+  const at = (d: number) => new Date(2026, 11, d, 20).getTime();
+  const rec = (when: number, seconds: number) => ({ at: when, bpm: 80, bars: 8, attempts: 8, failed: 0, accuracy: 1, seconds, elements: {} });
+  const old = { ...newProgress(), days: undefined, lessons: undefined, history: [rec(at(3), 60), rec(at(3), 90), rec(at(4), 30)], daily: { date: '2026-12-04', seconds: 75 } };
+  const p = reviveProgress(old as never);
+  assert.deepEqual(p.days, { '2026-12-03': 150, '2026-12-04': 75 }, "today's total also counted a stopped lesson");
+  assert.equal(p.lessons, 3);
+  assert.equal('daily' in p, false);
+  assert.equal(completeProgress(p).lessons, 3, 'completing twice changes nothing');
+  assert.deepEqual(reviveProgress(p).days, p.days, 'a current save loads as it is');
+  assert.equal(reviveProgress({}).lessons, 0);
+  assert.equal(applyLesson(p, 80, {}, { offSum: 0, offCount: 0 }, rec(at(5), 10), TOL).lessons, 4);
 });
 
 test('the daily goal counts the seconds played today', () => {

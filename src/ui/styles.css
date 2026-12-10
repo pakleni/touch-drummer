@@ -336,6 +336,18 @@ body[data-playing] .nav { visibility: hidden; }
 .element.mastered { background: color-mix(in srgb, var(--good) 9%, var(--surface)); border-color: color-mix(in srgb, var(--good) 35%, var(--border)); }
 .element.mastered .element-state { color: var(--good); }
 .element.manual { border-style: dashed; border-width: 2px; }
+.calendar { display: flex; gap: 3px; direction: ltr; unicode-bidi: isolate; overflow-x: auto; padding: 0 1.6rem 0.25rem 0; margin: 0.6rem 0 0.4rem; width: max-content; max-width: 100%; }
+.cal-week { display: grid; grid-template-columns: 14px; grid-template-rows: 1rem repeat(7, 14px); gap: 3px; }
+.cal-days { display: grid; grid-template-rows: 1rem repeat(7, 14px); gap: 3px; }
+.cal-days { padding-inline-end: 0.35rem; font-size: 0.68rem; color: var(--muted); line-height: 14px; text-align: end; }
+.cal-month { width: 14px; font-size: 0.68rem; color: var(--muted); white-space: nowrap; line-height: 1rem; overflow: visible; }
+.day { width: 14px; height: 14px; border-radius: 3px; background: var(--sunken); }
+.day.lvl-1 { background: color-mix(in srgb, var(--accent) 24%, var(--sunken)); }
+.day.lvl-2 { background: color-mix(in srgb, var(--accent) 45%, var(--sunken)); }
+.day.lvl-3 { background: color-mix(in srgb, var(--accent) 70%, var(--sunken)); }
+.day.lvl-4 { background: var(--accent); }
+.day.future { visibility: hidden; }
+.day.today { outline: 1.5px solid var(--ink); outline-offset: 1px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.92rem; }
 th { text-align: start; font-weight: 600; color: var(--muted); font-size: 0.8rem; }
 th, td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--gridline); }

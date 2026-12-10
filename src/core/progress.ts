@@ -3,8 +3,11 @@ import type { Tally } from './scoring.ts';
 
 // ALPHA, MIN_BARS and HYSTERESIS were tuned by simulating players: a steady one masters a focus
 // skill in about 4 lessons, and one bad bar after that rarely costs the mastery.
-/** How far one lesson moves a skill's running measures, when the skill filled at least FULL_STEP_BARS bars. */
-export const ALPHA = 0.2;
+/**
+ * How far one lesson moves a skill's running measures, when the skill filled at least FULL_STEP_BARS bars.
+ * A tenth means a lesson fades over about ten lessons, so one rough patch can't undo much.
+ */
+export const ALPHA = 0.1;
 const FULL_STEP_BARS = 4;
 /** A skill isn't judged until it has been played in this many bars at a tempo. */
 export const MIN_BARS = 16;
@@ -60,8 +63,10 @@ export interface Progress {
   /** The fastest tempo each element has been earned at. It stays open there and at every slower tempo. */
   opened: Record<string, number>;
   history: LessonRecord[];
-  /** Seconds played on one date, for the daily goal. */
-  daily: { date: string; seconds: number };
+  /** Seconds played on each date ("2026-12-08"), for the daily goal and the calendar. Never trimmed. */
+  days: Record<string, number>;
+  /** Lessons ever finished. The history keeps only the latest, so this is the true count. */
+  lessons: number;
 }
 
 export const newProgress = (): Progress => ({
@@ -70,7 +75,8 @@ export const newProgress = (): Progress => ({
   overrides: {},
   opened: {},
   history: [],
-  daily: { date: '', seconds: 0 },
+  days: {},
+  lessons: 0,
 });
 
 export type ElementState = 'locked' | 'unlocked' | 'mastered';
@@ -268,7 +274,7 @@ export function applyLesson(p: Progress, bpm: number, tallies: Record<string, Ta
     byTempo[bpm] = updateStat(statAt(p, id, bpm, toleranceMs), t, lesson, toleranceMs);
     elements[id] = byTempo;
   }
-  return { ...p, elements, history: [...p.history, record].slice(-HISTORY_LIMIT) };
+  return { ...p, elements, history: [...p.history, record].slice(-HISTORY_LIMIT), lessons: p.lessons + 1 };
 }
 
 /** Lessons in a row, up to the latest, without a bar with a mistake. */
@@ -297,11 +303,89 @@ export const todayKey = (at = Date.now()): string => {
 
 export function addPlayTime(p: Progress, seconds: number, at = Date.now()): Progress {
   const date = todayKey(at);
-  const base = p.daily.date === date ? p.daily.seconds : 0;
-  return { ...p, daily: { date, seconds: base + seconds } };
+  return { ...p, days: { ...p.days, [date]: (p.days[date] ?? 0) + seconds } };
 }
 
-export const secondsToday = (p: Progress, at = Date.now()): number => (p.daily.date === todayKey(at) ? p.daily.seconds : 0);
+export const secondsToday = (p: Progress, at = Date.now()): number => p.days[todayKey(at)] ?? 0;
+
+/**
+ * Fill in what older saves lack. Before the calendar only today's seconds were kept, so earlier days
+ * are rebuilt from the lessons still in the history, and the lesson count starts from their number.
+ */
+export function completeProgress(p: Progress & { daily?: { date?: string; seconds?: number } }): Progress {
+  const { daily, ...rest } = p;
+  const days: Record<string, number> = { ...(rest.days ?? {}) };
+  if (!rest.days) {
+    for (const h of rest.history) if (Number.isFinite(h.seconds) && h.seconds > 0) days[todayKey(h.at)] = (days[todayKey(h.at)] ?? 0) + h.seconds;
+    // Today's total also counted lessons stopped early, which the history doesn't hold.
+    if (daily?.date && Number.isFinite(daily.seconds)) days[daily.date] = Math.max(days[daily.date] ?? 0, daily.seconds!);
+  }
+  return { ...rest, days, lessons: rest.lessons ?? rest.history.length };
+}
+
+/** Skills that have been renamed or split, as they were called in older saves. */
+const RENAMED: Record<string, string> = { toms: 'tom-high' };
+
+function renameSkills(p: Progress): Progress {
+  const move = <T,>(byId: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(byId).map(([id, v]) => [RENAMED[id] ?? id, v]));
+  return {
+    ...p,
+    elements: move(p.elements),
+    overrides: move(p.overrides),
+    opened: move(p.opened ?? {}),
+    history: p.history.map((h) => (h.elements && Object.keys(h.elements).some((id) => id in RENAMED) ? { ...h, elements: move(h.elements) } : h)),
+  };
+}
+
+/** Saved progress as the app uses it: defaults for what is missing, and `completeProgress` for the rest. */
+export function reviveProgress(saved: Partial<Progress> & { daily?: { date?: string; seconds?: number } }): Progress {
+  // Take days and lessons from the save itself, so that the defaults don't hide that they are missing.
+  return renameSkills(completeProgress({ ...newProgress(), ...saved, days: saved.days as Progress['days'], lessons: saved.lessons as number }));
+}
+
+export interface CalendarDay {
+  date: string;
+  seconds: number;
+  /** 0 for no practice, up to 4 for a day that reached the daily goal. */
+  level: 0 | 1 | 2 | 3 | 4;
+  /** A day still to come, in the current week. */
+  future: boolean;
+}
+
+const level = (seconds: number, goal: number): CalendarDay['level'] => {
+  if (seconds <= 0) return 0;
+  const share = seconds / goal;
+  return share < 0.25 ? 1 : share < 0.5 ? 2 : share < 1 ? 3 : 4;
+};
+
+/**
+ * The days practised, as columns of weeks ending with this one. It reaches back to the first
+ * practice, but at least 12 and at most 26 weeks. `weekStart` is the weekday a week begins on, 0 for Sunday.
+ */
+export function practiceCalendar(p: Progress, goalSeconds: number, at = Date.now(), weekStart = 1): { weeks: CalendarDay[][]; practised: number } {
+  const now = new Date(at);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const first = Object.keys(p.days).filter((d) => p.days[d]! > 0).sort()[0];
+  const [y, m, d] = (first ?? todayKey(at)).split('-').map(Number) as [number, number, number];
+  const spanDays = Math.round((today.getTime() - new Date(y, m - 1, d).getTime()) / 86_400_000);
+  const weekCount = Math.min(26, Math.max(12, Math.ceil(spanDays / 7) + 1));
+  // The first day shown: the start of the week that began weekCount - 1 weeks before this one.
+  const back = (today.getDay() - weekStart + 7) % 7 + (weekCount - 1) * 7;
+  const weeks: CalendarDay[][] = [];
+  for (let w = 0; w < weekCount; w++) {
+    const week: CalendarDay[] = [];
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back + w * 7 + i);
+      const date = todayKey(day.getTime());
+      const seconds = p.days[date] ?? 0;
+      week.push({ date, seconds, level: level(seconds, goalSeconds), future: day > today });
+    }
+    weeks.push(week);
+  }
+  // Every day ever practised, not only those in view.
+  return { weeks, practised: Object.values(p.days).filter((s) => s > 0).length };
+}
 
 /** Tempos with any data, lowest first. */
 export function playedTempos(p: Progress): number[] {

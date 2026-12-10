@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { defaultKeyMap, type KeyMap } from './core/keymap.ts';
 import { defaultNoteMap, type NoteMap } from './core/midimap.ts';
 import type { Instrument } from './core/music.ts';
-import { addPlayTime, newProgress, type Progress } from './core/progress.ts';
+import { addPlayTime, newProgress, type Progress, reviveProgress } from './core/progress.ts';
 
 export interface Settings {
   midiInput: string;
@@ -100,7 +100,7 @@ export function reviveState(data: unknown): State {
     };
   }
   const { lessonsToMaster: _, calibrated: __, ...settings } = d.settings ?? {};
-  const progress = { ...base.progress, ...d.progress };
+  const progress = reviveProgress(d.progress ?? {});
   if (!Array.isArray(progress.history) || typeof progress.elements !== 'object') throw new Error('Damaged progress data');
   // Version 2 measured skills by accuracy over the last few lessons. Those numbers don't carry over,
   // so skills are measured afresh; everything else, opened skills included, is kept.

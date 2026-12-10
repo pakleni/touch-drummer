@@ -146,7 +146,7 @@ export function Metrics({ focus, running }: { focus: string; running: boolean })
               </span>
             </span>
             <span>{t('Last {n}:', { n: recent.length })} <strong>{percent(average)}</strong></span>
-            <span>{t('Lessons:')} <strong>{history.length}</strong></span>
+            <span>{t('Lessons:')} <strong>{progress.lessons}</strong></span>
             <span title={t('Best: {n}', { n: bestStreak(progress) })}>{t('Streak:')} <strong data-testid="streak">{run}</strong></span>
           </>
         ) : (

@@ -30,19 +30,21 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
   - *mistakes*: the share of its bars with a missed stroke or a ghost note or accent at the wrong strength,
     under 10%.
 
-  Each lesson moves the numbers a step toward what you played, a full step for a skill in four or more
-  bars and less for fewer, and a skill is judged only once it has been in 16 bars. A skill that is mastered
+  Each lesson moves the numbers a tenth of the way toward what you played (so a lesson fades over about ten),
+  a full step for a skill in four or more bars and less for fewer, and a skill is judged only once it has been in 16 bars. A skill that is mastered
   keeps it until a number goes 1.5 times over its limit, so one rough lesson doesn't undo it. The tolerance
   setting is the one control for how hard this is. A steady player masters a focus skill in about four
   lessons.
 - **Unlocking:** when every open skill is mastered, the next one opens, and it stays open even if an
   earlier one slips. Mastering at a faster tempo counts at slower ones. Up to 10% faster, mastered skills
   stay open and start from their old numbers at half weight; beyond that, the later skills close until
-  they are earned at the new tempo. When all 20 are mastered, the results offer +5 BPM.
+  they are earned at the new tempo. When all 22 are mastered, the results offer +5 BPM.
 - **Focus:** every lesson is built around one skill: an open one that hasn't been in enough bars to judge
   comes first, then the one furthest from mastery. The focus is in the first bar and never missing from two
   bars in a row, so at least half the lesson; the other bars lean on weak skills, with mastered ones still
-  coming up now and then.
+  coming up now and then. A skill that is new, with fewer than 16 bars played, is eased in: it gets about a
+  third of the lesson (3 or 4 bars of 8) and the rest are built only from skills you have mastered, so it is
+  the only hard thing in the lesson.
 - **Skill tiles:** hover a skill on the practice page for its timing, steadiness and mistakes, a chart of
   recent lessons and what stands between it and mastery. Locked skills can be opened by hand from there or
   from the Stats page.
@@ -50,9 +52,11 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
 - **Bars:** *prefer musical bars* (on by default) uses hand-written grooves first and generates bars only to
   fill gaps and aim at weak skills. Generated bars follow limb rules so they can be played.
 - **Daily goal:** every second played today adds up toward a goal you set (10 minutes by default).
+- **Practice calendar:** on the Stats page, one square per day, darker the closer you came to the goal. The
+  minutes of every day are kept for good, and so is the lesson count, though the lesson list keeps only the latest 300.
 
-The 20 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
-crash on 1 · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16th runs · toms · fills resolving to
+The 22 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
+crash on 1 · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16th runs · high tom · mid tom · floor tom · fills resolving to
 crash · open hi-hat · ride/bell · ghost notes · accents · hi-hat foot · kick doubles · triplets/shuffle ·
 flams/drags · linear. Everything can be played on a standard kit with one bass pedal.
 

@@ -94,17 +94,26 @@ const FEATURES: Feature[] = [
       for (const t of [39, 42, 45]) b.add(t, 'snare');
     },
   },
-  {
-    element: 'toms',
-    fits: binary,
-    apply: (b) => {
-      if (b.has(42, 'snare')) return;
-      b.remove(42, 'hihat', 'ride');
-      b.remove(45, 'hihat', 'ride');
-      b.add(42, 'tom1');
-      b.add(45, 'tom2');
-    },
-  },
+  // Each tom is its own skill, and a bar only reaches for the toms already open.
+  ...(
+    [
+      ['tom-high', 'tom1', 'tom1'],
+      ['tom-mid', 'tom1', 'tom2'],
+      ['tom-floor', 'tom2', 'floor'],
+    ] as const
+  ).map(
+    ([element, first, second]): Feature => ({
+      element,
+      fits: binary,
+      apply: (b) => {
+        if (b.has(42, 'snare')) return;
+        b.remove(42, 'hihat', 'ride');
+        b.remove(45, 'hihat', 'ride');
+        b.add(42, first);
+        b.add(45, second);
+      },
+    }),
+  ),
   {
     element: 'open',
     fits: (t) => t === 'hat8' || t === 'hat16',
@@ -269,12 +278,14 @@ export function generateFill(rng: Rng, unlocked: Set<string>): Phrase | null {
     const cells: (keyof typeof FILL_CELLS)[] = ['eighths'];
     if (unlocked.has('snare16')) cells.push('sixteenths', 'mixed');
     if (unlocked.has('trip')) cells.push('triplets');
-    const useToms = unlocked.has('toms') && rng() < 0.75;
+    // Down the kit from the snare, but only over the toms that are open.
+    const drums = [DRUMS[0]!, ...DRUMS.slice(1).filter((_, k) => ['tom-high', 'tom-mid', 'tom-floor'].slice(0, k + 1).every((id) => unlocked.has(id)))];
+    const useToms = drums.length > 1 && rng() < 0.75;
     for (let i = 0; i < beats; i++) {
       const cell = FILL_CELLS[pick(rng, cells)];
       // Move down the kit from the snare toward the floor tom.
-      const step = useToms ? Math.min(DRUMS.length - 1, Math.round((i * (DRUMS.length - 1)) / Math.max(1, beats - 1)) + (beats === 1 ? 1 : 0)) : 0;
-      for (const o of cell) b.add((fromBeat + i) * PPQ + o, DRUMS[step]!);
+      const step = useToms ? Math.min(drums.length - 1, Math.round((i * (drums.length - 1)) / Math.max(1, beats - 1)) + (beats === 1 ? 1 : 0)) : 0;
+      for (const o of cell) b.add((fromBeat + i) * PPQ + o, drums[step]!);
     }
     const bar = b.bar('gen-fill');
     const second: Bar = { ...resolve, source: 'gen-fill' };
@@ -296,6 +307,13 @@ export interface PlanOptions {
   seed: number;
   /** In at least every other bar, starting with the first. */
   focus?: string | null;
+  /**
+   * The focus is new, not yet played enough to judge. It then takes about a third of the bars and the
+   * rest come from skills already mastered, so it is the only hard thing in the lesson.
+   */
+  settling?: boolean;
+  /** Skills already mastered. */
+  familiar?: string[];
 }
 
 export interface Plan {
@@ -310,23 +328,30 @@ const BASE = PHRASES.find((p) => p[0]!.source === 'basic-1')!;
  * Choose the bars of a lesson: a mix of the open elements, leaning on the weak ones. With a focus,
  * it is in the first bar and never two bars in a row are without it, so it fills at least half.
  */
-export function planLesson({ unlocked, weights, bars, preferMusical, seed, focus: wanted }: PlanOptions): Plan {
+export function planLesson({ unlocked, weights, bars, preferMusical, seed, focus: wanted, settling = false, familiar = [] }: PlanOptions): Plan {
   const rng = makeRng(seed);
   const open = new Set(unlocked);
   const ids = ELEMENTS.map((e) => e.id).filter((id) => open.has(id));
-  const weight = (id: string) => weights[id] ?? 1;
+  // While the focus settles, the other bars lean on what is mastered, not on what is weakest.
+  const calm = settling && familiar.some((id) => open.has(id) && id !== wanted);
+  // The focus itself is only ever placed by the spacing rule below, so it gets no chance picks.
+  const weight = (id: string) => (calm ? (id === wanted ? 0 : familiar.includes(id) ? 1 : 0.05) : (weights[id] ?? 1));
+  // What a settling lesson is built from: the skills mastered, the basics and the focus.
+  const easy = new Set([...familiar, 'hat8', 'kick13', 'snare24', ...(wanted ? [wanted] : [])].filter((id) => open.has(id)));
+  // Bars the focus may be missing from in a row: one, or two while it settles.
+  const gap = settling ? 2 : 1;
   const focus = wanted && open.has(wanted) ? wanted : null;
   const units: Phrase[] = [];
   let left = bars;
   let last: Phrase | undefined;
   let guard = 0;
-  // Bars since the focus was last played; starting at 1 puts it in the first bar.
-  let since = 1;
+  // Bars since the focus was last played; starting at the gap puts it in the first bar.
+  let since = gap;
   const after = (p: Phrase): number | null => {
     let s = since;
     for (const bar of p) {
       if (!focus || barElements(bar).has(focus)) s = 0;
-      else if (++s > 1) return null;
+      else if (++s > gap) return null;
     }
     return s;
   };
@@ -347,27 +372,32 @@ export function planLesson({ unlocked, weights, bars, preferMusical, seed, focus
     }
     const candidates = ids.filter((id) => id !== 'fill' || left >= 2);
     if (!candidates.length) break;
-    const target = focus && since >= 1 && strict() ? focus : pick(rng, candidates, weight);
+    const target = focus && since >= gap && strict() ? focus : pick(rng, candidates, weight);
     let phrase: Phrase | null = null;
 
-    if (preferMusical) {
-      const fits = PHRASES.filter(
-        (p) =>
-          p.length <= left &&
-          // Apart from the repeat above, a written phrase is used once a lesson; then the generator steps in.
-          !units.includes(p) &&
-          p.every((bar) => bar.notes.every((n) => n.els.length && n.els.every((e) => open.has(e)))) &&
-          p.some((bar) => barElements(bar).has(target)) &&
-          (!strict() || after(p) !== null),
-      );
-      if (fits.length) phrase = pick(rng, fits, (p) => p.reduce((sum, bar) => sum + [...barElements(bar)].reduce((s, e) => s + weight(e), 0), 0));
-    }
-    if (!phrase) {
-      if (target === 'fill') phrase = generateFill(rng, open);
-      else {
-        const bar = generateBar(rng, open, target);
-        phrase = bar ? [bar] : null;
+    // While the focus settles, bars are built only from mastered skills and the focus. If that finds nothing,
+    // all open skills are used, so a lesson never stalls.
+    for (const allowed of calm ? [easy, open] : [open]) {
+      if (preferMusical) {
+        const fits = PHRASES.filter(
+          (p) =>
+            p.length <= left &&
+            // Apart from the repeat above, a written phrase is used once a lesson; then the generator steps in.
+            !units.includes(p) &&
+            p.every((bar) => bar.notes.every((n) => n.els.length && n.els.every((e) => allowed.has(e)))) &&
+            p.some((bar) => barElements(bar).has(target)) &&
+            (!strict() || after(p) !== null),
+        );
+        if (fits.length) phrase = pick(rng, fits, (p) => p.reduce((sum, bar) => sum + [...barElements(bar)].reduce((s, e) => s + weight(e), 0), 0));
       }
+      if (!phrase) {
+        if (target === 'fill') phrase = generateFill(rng, allowed);
+        else {
+          const bar = generateBar(rng, allowed, target);
+          phrase = bar ? [bar] : null;
+        }
+      }
+      if (phrase) break;
     }
     if (!phrase || (strict() && after(phrase) === null)) continue;
     add(phrase);

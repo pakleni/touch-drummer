@@ -57,15 +57,15 @@ export const SPECS: PhraseSpec[] = [
   { id: 'basic-4', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x---x-x-' } },
   // Kick on the "&"
   { id: 'kick-and-1', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x--xx---' } },
-  { id: 'kick-and-2', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x-x-x--x' } },
+  { id: 'kick-and-2', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x--xx--x' } },
   { id: 'kick-and-3', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x---xx--' } },
-  { id: 'kick-and-4', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'xx--x-x-' } },
+  { id: 'kick-and-4', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'xx--x--x' } },
   // Crash on 1
   { id: 'crash-1', lanes: { crash: 'x-------', hihat: '-xxxxxxx', snare: '--x---x-', kick: 'x---x---' } },
   { id: 'crash-2', lanes: { crash: 'x-------', hihat: '-xxxxxxx', snare: '--x---x-', kick: 'x--xx---' } },
   // Snare on the "&"
   { id: 'snare-and-1', lanes: { hihat: 'xxxxxxxx', snare: '--x--xx-', kick: 'x---x---' } },
-  { id: 'snare-and-2', lanes: { hihat: 'xxxxxxxx', snare: '-x-x--x-', kick: 'x---x---' } },
+  { id: 'snare-and-2', lanes: { hihat: 'xxxxxxxx', snare: '--xx--x-', kick: 'x---x---' } },
   // Hi-hat 16ths
   { id: 'hat16-1', lanes: { hihat: 'xxxx-xxxxxxx-xxx', snare: '----x-------x---', kick: 'x-------x-------' } },
   { id: 'hat16-2', lanes: { hihat: 'xxxx-xxxxxxx-xxx', snare: '----x-------x---', kick: 'x-----x-x-x-----' } },
@@ -76,7 +76,7 @@ export const SPECS: PhraseSpec[] = [
   { id: 'kick-ea-3', lanes: { hihat: 'x-x-x-x-x-x-x-x-', snare: '----x-------x---', kick: 'x-x--x--x-x-----' } },
   // Snare 16th runs
   { id: 'snare16-1', lanes: { hihat: 'xxxxxx--', snare: '----x-------xxxx', kick: 'x---x---' } },
-  { id: 'snare16-2', lanes: { hihat: 'xxxxxx--', snare: '----x-------xxxx', kick: 'x---x-x-' } },
+  { id: 'snare16-2', lanes: { hihat: 'xxxxxx--', snare: '----x-------xxxx', kick: 'x--xx---' } },
   // Toms
   { id: 'toms-1', lanes: { hihat: 'xxxxxxx-', snare: '--x---x-', kick: 'x---x---', tom1: '--------------x-', tom2: '---------------x' } },
   { id: 'toms-2', lanes: { hihat: 'xxxxxx--', snare: '--x-----', kick: 'x---x---', tom1: '--------------x-', tom2: '---------------x' } },
@@ -93,7 +93,7 @@ export const SPECS: PhraseSpec[] = [
   { id: 'open-2', lanes: { hihat: 'x-x-x-x-', openhat: '-x-x-x-x', snare: '--x---x-', kick: 'x-x-x-x-' } },
   // Ride / bell
   { id: 'ride-1', lanes: { ride: 'xxxxxxxx', snare: '--x---x-', kick: 'x---x---' } },
-  { id: 'ride-2', lanes: { ride: 'xxxxxxxx', snare: '--x---x-', kick: 'x--x--x-' } },
+  { id: 'ride-2', lanes: { ride: 'xxxxxxxx', snare: '--x---x-', kick: 'x--x---x' } },
   // Ghost notes
   { id: 'ghost-1', lanes: { hihat: 'x-x-x-x-x-x-x-x-', snare: '----x--g----x--g', kick: 'x-x-------x-----' } },
   { id: 'ghost-2', lanes: { hihat: 'x-x-x-x-x-x-x-x-', snare: '----xg-g----xg-g', kick: 'x-------x-------' } },
@@ -106,7 +106,7 @@ export const SPECS: PhraseSpec[] = [
   { id: 'pedal-2', lanes: { hihat: 'xxxxxxxx', pedal: 'x-x-x-x-', snare: '--x---x-', kick: 'x---x---' } },
   // Kick doubles
   { id: 'dkick-1', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'xx------x-------' } },
-  { id: 'dkick-2', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x-----xx----x---' } },
+  { id: 'dkick-2', lanes: { hihat: 'xxxxxxxx', snare: '--x---x-', kick: 'x-----xx------x-' } },
   // Triplets / shuffle
   { id: 'shuffle-1', lanes: { hihat: 'x-xx-xx-xx-x', snare: '---x-----x--', kick: 'x-----x-----' } },
   { id: 'shuffle-2', lanes: { hihat: 'x-xx-xx-xx-x', snare: '---x-----x--', kick: 'x--x--x--x--' } },

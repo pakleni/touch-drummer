@@ -3,7 +3,7 @@ import { audio } from '../audio/engine.ts';
 import { Runner, type RunnerState } from '../audio/runner.ts';
 import { type Plan, planLesson } from '../core/generator.ts';
 import { INSTRUMENT_NAMES, type Phrase } from '../core/music.ts';
-import { applyLesson, elementStates, elementWeights, focusOf, keepOpened, type LessonRecord, MAX_BPM, openElements, streak } from '../core/progress.ts';
+import { applyLesson, elementStates, elementWeights, focusOf, keepOpened, type LessonRecord, MAX_BPM, MIN_BARS, openElements, streak } from '../core/progress.ts';
 import { randomSeed } from '../core/rng.ts';
 import { rich, t, tx } from '../i18n/index.ts';
 import { hits as padHits, keyFor, kitsInUse } from '../input/input.ts';
@@ -21,10 +21,14 @@ const PAD_GUARD_MS = 1500;
 function makePlan(): Plan {
   const { progress, settings } = store.get();
   const states = elementStates(progress, progress.tempo, settings.toleranceMs);
+  const focus = focusOf(states);
   return planLesson({
     unlocked: openElements(states),
     weights: elementWeights(states),
-    focus: focusOf(states),
+    focus,
+    // A skill still being learned, with too few bars to judge, is eased in among skills already mastered.
+    settling: !!focus && (states.find((s) => s.id === focus)?.bars ?? 0) < MIN_BARS,
+    familiar: states.filter((s) => s.state === 'mastered').map((s) => s.id),
     bars: settings.lessonBars,
     preferMusical: settings.preferMusical,
     seed: randomSeed(),

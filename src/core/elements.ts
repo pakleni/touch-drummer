@@ -6,6 +6,9 @@ export interface Element {
   hint: string;
 }
 
+/** The skill each tom is, for the strokes on it. */
+const TOM_SKILL: Partial<Record<Instrument, string>> = { tom1: 'tom-high', tom2: 'tom-mid', floor: 'tom-floor' };
+
 /** The curriculum, in unlock order. The first three are open from the start. */
 export const ELEMENTS: Element[] = [
   { id: 'hat8', name: 'Hi-hat 8ths', hint: 'Keep even eighth notes with your right hand, your left foot holding the hi-hat shut.' },
@@ -17,7 +20,9 @@ export const ELEMENTS: Element[] = [
   { id: 'hat16', name: 'Hi-hat 16ths', hint: 'Alternate your hands, right-left, and let the right drop to the snare on 2 and 4.' },
   { id: 'kick-ea', name: 'Kick on "e" / "a"', hint: 'Count "1 e and a" aloud and place the kick exactly on the "e" or the "a".' },
   { id: 'snare16', name: 'Snare 16th runs', hint: 'Alternate right-left on the snare and leave the cymbal out until the run is over.' },
-  { id: 'toms', name: 'Toms', hint: 'Move to the next drum early and keep your hands alternating, right hand first.' },
+  { id: 'tom-high', name: 'High tom', hint: 'Move to the high tom early and play it as relaxed as the snare, right hand first.' },
+  { id: 'tom-mid', name: 'Mid tom', hint: 'Walk from the high tom down to the mid tom, alternating hands without rushing.' },
+  { id: 'tom-floor', name: 'Floor tom', hint: 'Turn from the hips to reach the floor tom, and keep your hands alternating.' },
   { id: 'fill', name: 'Fills resolving to crash', hint: 'Keep the tempo through the fill and land the crash and kick together on the next 1.' },
   { id: 'open', name: 'Open hi-hat', hint: 'Lift your left foot to let the hi-hat ring, and close it again on the next hi-hat note.' },
   { id: 'ride', name: 'Ride / bell', hint: 'Move your right hand to the ride and keep the same even pulse you had on the hi-hat.' },
@@ -80,13 +85,13 @@ export function tagBar(bar: Bar, { resolve = false } = {}): void {
     const pos = p(n.tick);
     if (n.tick >= fillAt) {
       e.add('fill');
-      if (TOMS.includes(n.inst)) e.add('toms');
+      if (TOM_SKILL[n.inst]) e.add(TOM_SKILL[n.inst]!);
       if (n.inst === 'snare' && inSnareRun(n.tick)) e.add('snare16');
       if (pos === 4 || pos === 8) e.add('trip');
     } else if (triplet && pos % 4 === 0) {
       e.add('trip');
-    } else if (TOMS.includes(n.inst)) {
-      e.add('toms');
+    } else if (TOM_SKILL[n.inst]) {
+      e.add(TOM_SKILL[n.inst]!);
     } else {
       switch (n.inst) {
         case 'hihat':
@@ -117,6 +122,7 @@ export function tagBar(bar: Bar, { resolve = false } = {}): void {
           break;
       }
     }
+    if (n.dyn === 'ghost') e.add('ghost');
     if (n.dyn === 'accent') e.add('accent');
     if (n.grace) e.add('flam');
     if (n.inst === 'kick' && n.tick < fillAt) {

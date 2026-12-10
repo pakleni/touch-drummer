@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { ELEMENTS } from '../core/elements.ts';
-import { bestStreak, type ElementInfo, elementStates, playedTempos, type Progress, streak, toggleOverride } from '../core/progress.ts';
-import { lang, t, tx } from '../i18n/index.ts';
+import { bestStreak, type ElementInfo, elementStates, playedTempos, practiceCalendar, type Progress, streak, todayKey, toggleOverride } from '../core/progress.ts';
+import { lang, t, tn, tx } from '../i18n/index.ts';
 import { store, useStore } from '../store.ts';
 import { percent } from './common.tsx';
 import { LineChart } from './charts.tsx';
@@ -48,6 +48,58 @@ function ElementMap({ states, tempo }: { states: ElementInfo[]; tempo: number })
   );
 }
 
+/** The weekday a week starts on in the reader's locale (0 for Sunday), where the browser can tell. */
+function weekStart(): number {
+  const locale = new Intl.Locale(lang()) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+  const first = (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay;
+  return first === undefined ? 1 : first % 7;
+}
+
+/** Which days were practised, shaded by how close each came to the daily goal. */
+function PracticeCalendar({ progress, goalMinutes }: { progress: Progress; goalMinutes: number }) {
+  const start = weekStart();
+  const today = todayKey();
+  const { weeks, practised } = practiceCalendar(progress, goalMinutes * 60, Date.now(), start);
+  const month = new Intl.DateTimeFormat(lang(), { month: 'short' });
+  const weekday = new Intl.DateTimeFormat(lang(), { weekday: 'short' });
+  const full = new Intl.DateTimeFormat(lang(), { dateStyle: 'medium' });
+  const parse = (date: string) => new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
+  // A month's name goes over the first week of it, if the last name has room to end.
+  let lastLabel = -3;
+  const labels = weeks.map((week, i) => {
+    const m = parse(week[0]!.date).getMonth();
+    const named = i === 0 || m !== parse(weeks[i - 1]![0]!.date).getMonth();
+    if (!named || i - lastLabel < 3) return '';
+    lastLabel = i;
+    return month.format(parse(week[0]!.date));
+  });
+  return (
+    <section>
+      <h2>{t('Practice calendar')}</h2>
+      <p class="muted small">{t('Darker days came closer to your daily goal.')}</p>
+      <div class="calendar" role="img" aria-label={`${t('Practice calendar')}: ${t('Days practised: {n}', { n: practised })}`}>
+        <div class="cal-days" aria-hidden="true">
+          <span />
+          {weeks[0]!.map((day, i) => <span key={day.date}>{i % 2 === 0 ? weekday.format(parse(day.date)) : ''}</span>)}
+        </div>
+        {weeks.map((week, w) => (
+          <div class="cal-week" key={week[0]!.date}>
+            <span class="cal-month" aria-hidden="true">{labels[w]}</span>
+            {week.map((day) => (
+              <i
+                key={day.date}
+                class={`day lvl-${day.level} ${day.future ? 'future' : ''} ${day.date === today ? 'today' : ''}`}
+                title={day.future ? undefined : `${full.format(parse(day.date))}: ${day.seconds > 0 ? tn('{n} minutes', Math.max(1, Math.round(day.seconds / 60))) : t('No practice')}`}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+      <p class="muted small">{t('Days practised: {n}', { n: practised })}</p>
+    </section>
+  );
+}
+
 export function Stats() {
   const { progress, settings } = useStore();
   const tempos = playedTempos(progress);
@@ -80,6 +132,7 @@ export function Stats() {
         </label>
       </div>
       <ElementMap states={states} tempo={tempo} />
+      <PracticeCalendar progress={progress} goalMinutes={settings.dailyGoalMinutes} />
 
       {states.some((s) => s.bars > 0) && (
         <section>

@@ -228,7 +228,7 @@ try {
 
   // ---- Daily goal ----------------------------------------------------------------------
   await page.getByRole('link', { name: 'Settings' }).click();
-  const seconds = (await saved(page)).progress.daily.seconds;
+  const seconds = Object.values((await saved(page)).progress.days).reduce((a, b) => a + b, 0);
   // Four graded lessons of 8 bars at 150 BPM, 1.6 s a bar.
   assert.ok(seconds >= 4 * 8 * 1.6, `only ${seconds} s counted`);
   await page.getByRole('link', { name: 'Practice' }).click();
@@ -354,7 +354,7 @@ try {
       version: 2,
       settings: { latencyMs: 30, calibration: 'done', lessonsToMaster: 4, lessonBars: 12 },
       noteMap: { 70: 'snare' },
-      progress: { tempo: 80, elements, overrides: { ride: 'unlocked' }, opened: { 'kick-and': 80 }, history, daily: { date: '', seconds: 0 } },
+      progress: { tempo: 80, elements, overrides: { ride: 'unlocked' }, opened: { 'kick-and': 80 }, history },
     }));
   });
   await v2.goto(url);
@@ -377,12 +377,12 @@ try {
     const input = { id: 'kit-1', name: 'Test Kit', state: 'connected', onmidimessage: null };
     navigator.requestMIDIAccess = async () => ({ inputs: new Map([[input.id, input]]), onstatechange: null });
     window.__send = (note, velocity, timeStamp) => input.onmidimessage?.({ data: [0x99, note, velocity], timeStamp });
-    const overrides = Object.fromEntries(['kick-and','crash1','snare-and','hat16','kick-ea','snare16','toms','fill','open','ride','ghost','accent','pedal','dkick','trip','flam','linear'].map((id) => [id, 'unlocked']));
+    const overrides = Object.fromEntries(['kick-and','crash1','snare-and','hat16','kick-ea','snare16','tom-high','tom-mid','tom-floor','fill','open','ride','ghost','accent','pedal','dkick','trip','flam','linear'].map((id) => [id, 'unlocked']));
     localStorage.setItem('touch-drummer', JSON.stringify({
       version: 2,
       settings: { calibration: 'skipped', lessonBars: 16, preferMusical: true },
       noteMap: { 36: 'kick', 38: 'snare', 48: 'tom1' },
-      progress: { tempo: 240, elements: {}, overrides, history: [], daily: { date: '', seconds: 0 } },
+      progress: { tempo: 240, elements: {}, overrides, history: [] },
     }));
   });
   await all.goto(url);

@@ -196,6 +196,30 @@ test('the focus is in the first bar and never missing from two bars in a row', (
   assert.equal(broken, 0, `${broken} of ${lessons} lessons broke the rule`);
 });
 
+test('a new focus is eased in: a third of the bars, among skills already mastered', () => {
+  const unlocked = [...upTo('tom-high')];
+  const weights = Object.fromEntries(unlocked.map((e) => [e, e === 'hat16' || e === 'kick-ea' ? 5 : 1]));
+  const familiar = unlocked.filter((e) => e !== 'tom-high');
+  let familiarBars = 0;
+  let otherBars = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    for (const bars of [8, 12, 16]) {
+      const plan = planLesson({ unlocked, weights, bars, preferMusical: seed % 2 === 0, seed, focus: 'tom-high', settling: true, familiar });
+      const flat = plan.units.flat();
+      const has = flat.map((bar) => barElements(bar).has('tom-high'));
+      assert.ok(has[0], 'the focus is in the first bar');
+      assert.ok(!has.some((h, i) => i >= 2 && !h && !has[i - 1] && !has[i - 2]), 'never missing from three bars in a row');
+      assert.ok(has.filter(Boolean).length >= Math.floor(bars / 3), 'about a third of the bars');
+      for (const [i, bar] of flat.entries()) {
+        if (has[i]) continue;
+        otherBars++;
+        if ([...barElements(bar)].every((e) => familiar.includes(e))) familiarBars++;
+      }
+    }
+  }
+  assert.ok(familiarBars / otherBars > 0.8, `only ${familiarBars} of ${otherBars} other bars were built from mastered skills`);
+});
+
 test('lessons are reproducible and survive every element being locked', () => {
   const weights = { hat8: 1 };
   const a = planLesson({ unlocked: ['hat8', 'kick13', 'snare24'], weights, bars: 8, preferMusical: true, seed: 5 });
