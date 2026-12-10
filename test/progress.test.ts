@@ -242,7 +242,7 @@ test('every day played is kept, and the calendar shades it by the goal', () => {
   assert.equal(practiceCalendar(p, 600, day(0), 0).weeks.at(-1)![0]!.date, '2026-12-06', 'or on Sunday');
 });
 
-test('a save from before the toms were split keeps its tom progress on the high tom', () => {
+test('an older save keeps its progress under the skills that replaced the old ones', () => {
   const stat = { off: 3, sq: 40, tw: 1, err: 0.05, ew: 1, bars: 20, mastered: true };
   const old = { ...newProgress(), elements: { toms: { '80': stat } }, overrides: { toms: 'unlocked' as const }, opened: { toms: 80 }, history: [{ at: 1, bpm: 80, bars: 8, attempts: 8, failed: 0, accuracy: 1, seconds: 30, elements: { toms: { n: 4, ok: 4, bars: 2, err: 0 } } }] };
   const p = reviveProgress(old as never);
@@ -251,6 +251,28 @@ test('a save from before the toms were split keeps its tom progress on the high 
   assert.equal(p.overrides['tom-high'], 'unlocked');
   assert.equal(p.opened['tom-high'], 80);
   assert.ok(p.history[0]!.elements['tom-high']);
+});
+
+test('old fill progress goes to two-beat fills, and skills that were removed leave nothing behind', () => {
+  const stat = { off: 2, sq: 30, tw: 1, err: 0.04, ew: 1, bars: 24, mastered: true };
+  const old = {
+    ...newProgress(),
+    elements: { fill: { '80': stat }, 'crash-ride': { '80': stat }, 'crash-beat': { '80': stat }, hat8: { '80': stat } },
+    overrides: { fill: 'unlocked' as const, 'crash-ride': 'locked' as const },
+    opened: { fill: 80, 'crash-beat': 80 },
+  };
+  const p = reviveProgress(old as never);
+  assert.deepEqual(p.elements['fill-two'], { '80': stat }, 'the old fills are the two-beat fills');
+  assert.equal(p.elements.fill, undefined);
+  assert.equal(p.elements['fill-beat'], undefined, 'and not the one-beat fills');
+  assert.equal(p.overrides['fill-two'], 'unlocked');
+  assert.equal(p.opened['fill-two'], 80);
+  for (const id of ['crash-ride', 'crash-beat']) {
+    assert.equal(p.elements[id], undefined, `${id} stats`);
+    assert.equal(p.overrides[id], undefined, `${id} override`);
+    assert.equal(p.opened[id], undefined, `${id} opened`);
+  }
+  assert.deepEqual(p.elements.hat8, { '80': stat }, 'other skills are untouched');
 });
 
 test('older saves get their days and lesson count from the history', () => {

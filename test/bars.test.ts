@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { barElements, ELEMENTS, INITIAL_ELEMENTS, isPlayable, tagBar } from '../src/core/elements.ts';
+import { barElements, ELEMENTS, fillSkill, INITIAL_ELEMENTS, isPlayable, tagBar } from '../src/core/elements.ts';
 import { generateBar, generateFill, planLesson } from '../src/core/generator.ts';
+import { en } from '../src/i18n/en.ts';
+import { MIN_BARS } from '../src/core/progress.ts';
 import { parsePhrase, PHRASES } from '../src/core/library.ts';
 import { BAR, type Bar, type Phrase } from '../src/core/music.ts';
 import { spellBar } from '../src/core/notation.ts';
@@ -23,6 +25,13 @@ function check(bar: Bar, context: string) {
   const length = spellBar(bar.notes, 0).flatMap((g) => g.symbols).reduce((a, s) => a + s.length, 0);
   assert.equal(length, BAR, `${context}: bar does not add up`);
 }
+
+test('every skill has its name and tip in English, which the page needs to draw its tile', () => {
+  for (const e of ELEMENTS) {
+    assert.ok(e.name in en, `no English text for the name of ${e.id}: ${e.name}`);
+    assert.ok(e.hint in en, `no English text for the tip of ${e.id}: ${e.hint}`);
+  }
+});
 
 test('every curated phrase is tagged, playable and can be notated', () => {
   assert.ok(PHRASES.length >= 40);
@@ -61,6 +70,19 @@ test('no phrase is written twice', () => {
   }
 });
 
+test('a crash played together with the kick is a crash hit, on any beat', () => {
+  const tagged = (lanes: Record<string, string>) => parsePhrase({ id: 't', lanes })[0]!.notes.find((n) => n.inst === 'crash')!.els;
+  assert.deepEqual(tagged({ hihat: 'xxxx-xxx', crash: '----x---', snare: '--x---x-', kick: 'x---x---' }), ['crash1']);
+  assert.deepEqual(tagged({ hihat: 'xxxx-xxx', crash: '----x---', snare: '--x---x-', kick: 'x-------' }), [], 'with no kick it is no skill, so no lesson uses it');
+});
+
+test('a crash that keeps the time counts as the ride', () => {
+  const crash = parsePhrase({ id: 't', lanes: { crash: 'xxxxxxxx', snare: '--x---x-', kick: 'x---x---' } })[0]!.notes.find((n) => n.inst === 'crash')!;
+  assert.deepEqual(crash.els, ['ride']);
+  // A ride skill with the crash in it is something lessons can draw once it is open.
+  assert.ok(generateBar(makeRng(3), new Set(upTo('ride')), 'ride'));
+});
+
 test('a crash that keeps the time takes the place of the other cymbals', () => {
   const bar = (lanes: Record<string, string>) => parsePhrase({ id: 't', lanes })[0]!;
   assert.ok(isPlayable(bar({ crash: 'xxxxxxxx', snare: '--x---x-', kick: 'x---x---' })));
@@ -83,6 +105,13 @@ test('nothing needs a second bass pedal', () => {
   assert.ok(!isPlayable(kicks('xxx-----x-------')));
 });
 
+test('the skills that were short of written bars have at least as many as it takes to judge one', () => {
+  for (const id of ['fill-bar', 'trip', 'drag']) {
+    const count = PHRASES.filter((p) => p.some((b) => barElements(b).has(id))).length;
+    assert.ok(count >= MIN_BARS, `${id} has only ${count} written phrases`);
+  }
+});
+
 test('elements are tagged by what is played', () => {
   const tags = (id: string) => [...new Set(PHRASES.find((p) => p[0]!.source === id)!.flatMap((b) => [...barElements(b)]))].sort();
   assert.deepEqual(tags('basic-1'), ['hat8', 'kick13', 'snare24']);
@@ -96,8 +125,7 @@ test('elements are tagged by what is played', () => {
   assert.ok(tags('flam-2').includes('drag') && !tags('flam-2').includes('flam'));
   assert.ok(tags('linear-1').includes('linear'));
   assert.ok(tags('dkick-1').includes('dkick'));
-  assert.ok(tags('crash-ride+1').includes('crash-ride') && !tags('crash-ride+1').includes('crash1'));
-  assert.ok(tags('crash-beat+1').includes('crash-beat'));
+  assert.ok(tags('crash1+13').includes('crash1'), 'a crash hit with the kick on beat 3');
   // A fill is tagged by how much of the bar it takes.
   assert.ok(tags('fill-8').includes('fill-two'));
   assert.ok(tags('fill-16').includes('fill-beat'));
@@ -105,6 +133,13 @@ test('elements are tagged by what is played', () => {
   // The crash that resolves a fill belongs to the fill as well as to "crash on 1".
   const resolve = PHRASES.find((p) => p[0]!.source === 'fill-8')![1]!;
   assert.deepEqual(resolve.notes.find((n) => n.inst === 'crash')!.els.sort(), ['crash1', 'fill-two']);
+});
+
+test('a fill is by its length: up to two beats, or a bar-long fill for anything longer', () => {
+  assert.equal(fillSkill(36), 'fill-beat', 'one beat');
+  assert.equal(fillSkill(24), 'fill-two', 'two beats');
+  assert.equal(fillSkill(12), 'fill-bar', 'three beats is more than two');
+  assert.equal(fillSkill(0), 'fill-bar', 'the whole bar');
 });
 
 test('fill phrases are a fill bar followed by a resolving bar', () => {

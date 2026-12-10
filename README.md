@@ -38,7 +38,7 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
 - **Unlocking:** when every open skill is mastered, the next one opens, and it stays open even if an
   earlier one slips. Mastering at a faster tempo counts at slower ones. Up to 10% faster, mastered skills
   stay open and start from their old numbers at half weight; beyond that, the later skills close until
-  they are earned at the new tempo. When all 28 are mastered, the results offer +5 BPM.
+  they are earned at the new tempo. When all 26 are mastered, the results offer +5 BPM.
 - **Focus:** every lesson is built around one skill: an open one that hasn't been in enough bars to judge
   comes first, then the one furthest from mastery. The focus is in the first bar and never missing from two
   bars in a row, so at least half the lesson; the other bars lean on weak skills, with mastered ones still
@@ -55,10 +55,10 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
 - **Practice calendar:** on the Stats page, one square per day, darker the closer you came to the goal. The
   minutes of every day are kept for good, and so is the lesson count, though the lesson list keeps only the latest 300.
 
-The 28 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
-crash on 1 · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16th runs · high tom · mid tom · floor
-tom · one-beat fills · two-beat fills · bar-long fills · open hi-hat · ride/bell · crash ride · crash hits · ghost notes · accents ·
-hi-hat foot · kick doubles · triplets · shuffle · flams · drags · linear. Everything can be played on a standard kit with one bass pedal.
+The 26 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
+crash hits · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16th runs · high tom · mid tom · floor
+tom · one-beat fills · open hi-hat · ride · two-beat fills · bar-long fills · ghost notes · accents · hi-hat
+foot · kick doubles · triplets · shuffle · flams · drags · linear. Everything can be played on a standard kit with one bass pedal.
 
 ## Controls
 
@@ -93,8 +93,8 @@ replaces your own progress, so export that first.
 
 ## Limits
 
-- MIDI cannot tell the ride bow from its bell, or which hand struck a pad, so ride/bell is played on the same
-  pad as ride.
+- MIDI cannot tell the ride bow from its bell, or which hand struck a pad, so the ride bell is played on the same
+  pad as the ride bow.
 - Open versus closed hi-hat relies on the module sending different notes. If yours doesn't, turn on "same
   pad" under Advanced.
 - A flam or drag is graded as extra strokes about 35 ms apart, so keep the double-trigger filter low

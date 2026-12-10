@@ -9,7 +9,8 @@ export interface Element {
 /** The fill skill for a fill that starts at `fillFrom` ticks into the bar: by how much of the bar it takes. */
 export function fillSkill(fillFrom: number): string {
   const beats = (BAR - fillFrom) / PPQ;
-  return beats <= 1 ? 'fill-beat' : beats <= 3 ? 'fill-two' : 'fill-bar';
+  // Up to two beats of fill, then anything longer is a bar-long fill.
+  return beats <= 1 ? 'fill-beat' : beats <= 2 ? 'fill-two' : 'fill-bar';
 }
 
 /** The skill each tom is, for the strokes on it. */
@@ -21,7 +22,7 @@ export const ELEMENTS: Element[] = [
   { id: 'kick13', name: 'Kick on 1 & 3', hint: 'Play the kick on beats 1 and 3, landing exactly with the hi-hat.' },
   { id: 'snare24', name: 'Snare on 2 & 4', hint: 'Your left hand plays the snare on 2 and 4 while the right keeps the hi-hat going.' },
   { id: 'kick-and', name: 'Kick on the "&"', hint: 'Place the kick halfway between two beats, exactly with the hi-hat\'s "and" stroke.' },
-  { id: 'crash1', name: 'Crash on 1', hint: 'Hit the crash and kick together on 1, then go straight back to the hi-hat.' },
+  { id: 'crash1', name: 'Crash hits', hint: 'Hit the crash together with the kick on the beat, then drop straight back into the groove.' },
   { id: 'snare-and', name: 'Snare on the "&"', hint: "Let your left hand answer between the beats without disturbing the right hand's pulse." },
   { id: 'hat16', name: 'Hi-hat 16ths', hint: 'Alternate your hands, right-left, and let the right drop to the snare on 2 and 4.' },
   { id: 'kick-ea', name: 'Kick on "e" / "a"', hint: 'Count "1 e and a" aloud and place the kick exactly on the "e" or the "a".' },
@@ -30,12 +31,10 @@ export const ELEMENTS: Element[] = [
   { id: 'tom-mid', name: 'Mid tom', hint: 'Walk from the high tom down to the mid tom, alternating hands without rushing.' },
   { id: 'tom-floor', name: 'Floor tom', hint: 'Turn from the hips to reach the floor tom, and keep your hands alternating.' },
   { id: 'fill-beat', name: 'One-beat fills', hint: 'Fit one beat of fill in just before the barline, then come back in on the 1.' },
+  { id: 'open', name: 'Open hi-hat', hint: 'Lift your left foot to let the hi-hat ring, and close it again on the next hi-hat note.' },
+  { id: 'ride', name: 'Ride', hint: 'Move your right hand to the ride, or ride the crash, and keep the same even pulse you had on the hi-hat.' },
   { id: 'fill-two', name: 'Two-beat fills', hint: 'Start the fill on beat 3, keep the tempo through it, and come back in on the 1.' },
   { id: 'fill-bar', name: 'Bar-long fills', hint: 'Let the fill take the whole bar and still come back in on the next 1 on time.' },
-  { id: 'open', name: 'Open hi-hat', hint: 'Lift your left foot to let the hi-hat ring, and close it again on the next hi-hat note.' },
-  { id: 'ride', name: 'Ride / bell', hint: 'Move your right hand to the ride and keep the same even pulse you had on the hi-hat.' },
-  { id: 'crash-ride', name: 'Crash ride', hint: 'Play the same steady eighths you play on the ride, but on the crash.' },
-  { id: 'crash-beat', name: 'Crash hits', hint: 'Hit the crash together with the kick on the beat, then drop straight back into the groove.' },
   { id: 'ghost', name: 'Ghost notes', hint: 'Drop the stick from just above the head, so ghost notes stay far quieter than the backbeat.' },
   { id: 'accent', name: 'Accents', hint: 'Lift the stick higher for accents and keep every other stroke low.' },
   { id: 'pedal', name: 'Hi-hat foot', hint: 'Close the hi-hat crisply with your left foot and keep it steady under your hands.' },
@@ -125,7 +124,9 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
           e.add('pedal');
           break;
         case 'crash':
-          e.add(crashRide ? 'crash-ride' : n.tick === 0 ? 'crash1' : 'crash-beat');
+          // A crash played together with the kick is a crash hit, on any beat; one that keeps the time is a ride.
+          if (crashRide) e.add('ride');
+          else if (bar.notes.some((k) => k.inst === 'kick' && k.tick === n.tick)) e.add('crash1');
           break;
         case 'kick':
           if (pos === 0) e.add('kick13');

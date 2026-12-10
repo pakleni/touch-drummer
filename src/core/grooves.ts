@@ -55,6 +55,13 @@ export const GROOVES: Record<string, Lanes[]> = {
     crash('x---x-x-'),
     crash('x-x-x---'),
     crash('x-x--x--'),
+    // a crash hit on another beat, always with the kick
+    { hihat: 'xxxx-xxx', crash: '----x---', snare: S, kick: 'x---x---' },
+    { hihat: 'xxxxxxx-', crash: '-------x', snare: S, kick: 'x---x--x' },
+    { hihat: 'xx-xxxxx', crash: '--x-----', snare: S, kick: 'x-x-x---' },
+    { hihat: 'xxxxxx-x', crash: '------x-', snare: S, kick: 'x---x-x-' },
+    { hihat: 'xxxx-xx-', crash: '----x--x', snare: S, kick: 'x---x--x' },
+    { hihat: 'xxxxx-xx', crash: '-----x--', snare: S, kick: 'x---xx--' },
   ],
   'snare-and': [
     beat('x---x---', '-xx---x-'),
@@ -67,6 +74,7 @@ export const GROOVES: Record<string, Lanes[]> = {
     beat('x--x-x--', '-xx---x-'),
     beat('xx--x---', '--x---xx'),
     beat('x--x-x--', '--xx--x-'),
+    { hihat: 'xxxx-xxx', crash: '----x---', snare: '--x--xx-', kick: 'x---x---' },
   ],
   hat16: [
     wide('x-------x-x-----', B, H16),
@@ -175,8 +183,8 @@ export const GROOVES: Record<string, Lanes[]> = {
     { ride: 'x-x-x-x-', snare: S, kick: 'x--x-x--' },
     ride('x-----x---x--x--', B, W),
     ride('x--x--x-x-----x-', B, W),
-  ],
-  'crash-ride': [
+    { ride: 'xxxx-xxx', crash: '----x---', snare: S, kick: 'x---x---' },
+    // riding the crash
     { crash: 'xxxxxxxx', snare: S, kick: 'x---x---' },
     { crash: 'xxxxxxxx', snare: S, kick: 'x--xx---' },
     { crash: 'xxxxxxxx', snare: S, kick: 'x---x--x' },
@@ -186,16 +194,6 @@ export const GROOVES: Record<string, Lanes[]> = {
     { crash: 'xxxxxxxx', snare: '--x--xx-', kick: 'x---x---' },
     { crash: 'x-x-x-x-x-x-x-x-', snare: B, kick: 'x-----x---x-----' },
     { crash: 'x-x-x-x-x-x-x-x-', snare: B, kick: 'x--x----x-------' },
-  ],
-  'crash-beat': [
-    { hihat: 'xxxx-xxx', crash: '----x---', snare: S, kick: 'x---x---' },
-    { hihat: 'xxxxxxx-', crash: '-------x', snare: S, kick: 'x---x--x' },
-    { hihat: 'xx-xxxxx', crash: '--x-----', snare: S, kick: 'x---x---' },
-    { hihat: 'xxxxxx-x', crash: '------x-', snare: S, kick: 'x---x---' },
-    { hihat: 'xxxx-xx-', crash: '----x--x', snare: S, kick: 'x---x--x' },
-    { hihat: 'xxxxx-xx', crash: '-----x--', snare: S, kick: 'x--xx---' },
-    { ride: 'xxxx-xxx', crash: '----x---', snare: S, kick: 'x---x---' },
-    { hihat: 'xxxx-xxx', crash: '----x---', snare: '--x--xx-', kick: 'x---x---' },
   ],
   ghost: [
     wide('x-------x-------', '----x--g-g--x---'),
@@ -275,6 +273,17 @@ export const GROOVES: Record<string, Lanes[]> = {
     // triplets with ghost notes: the ghost notes sit where the hat rests
     beat('x-x---x-x---', '---x-----x--', 'xxxxxxxxxxxx'),
     ride('x-x---x-----', '---x-----x--', 'xxxxxxxxxxxx'),
+    // more straight triplets: kicks in other places, accents, an open hat, the ride
+    beat('x----x------', '---x-----x--', 'xxxxxxxxxxxx'),
+    beat('x------x----', '---x-----x--', 'xxxxxxxxxxxx'),
+    beat('x---x---x---', '---x-----x--', 'xxxxxxxxxxxx'),
+    beat('xx----x-----', '---x-----x--', 'xxxxxxxxxxxx'),
+    beat('x-----x-----', '---x-----x--', 'XxxXxxXxxXxx'),
+    beat('x-----x-x---', '---x-----x--', 'xxXxxXxxXxxX'),
+    ride('x----x------', '---x-----x--', 'xxxxxxxxxxxx'),
+    ride('x---x---x---', '---x-----x--', 'xxxxxxxxxxxx'),
+    beat('x-----x-----', '---x-----x-x', 'xxxxxxxxxxxx'),
+    { hihat: 'xxxxxxxxxx-x', openhat: '----------x-', snare: '---x-----x--', kick: 'x-----x-----' },
   ],
   shuffle: [
     beat('x----xx-----', '---x-----x--', 'x-xx-xx-xx-x'),
@@ -311,6 +320,13 @@ export const GROOVES: Record<string, Lanes[]> = {
     crash('x---x---', '--d---d-'),
     ride('x---x---', '--x---d-'),
     wide('x-------x-x-----', '----d-------d---'),
+    beat('x--x----', '--x---d-'),
+    beat('x----x--', '--d---d-'),
+    beat('x---x--x', '--d---x-'),
+    crash('x---x---', '--x---d-'),
+    ride('x--x-x--', '--d---d-'),
+    wide('x-----x-x-------', '----d-------x---'),
+    wide('x-x-----x-------', '----x-------d---'),
   ],
   linear: [
     { hihat: '-x-x-x-x-x-x-x-x', snare: '----x-------x---', kick: 'x-x-----x-x-----' },
@@ -351,4 +367,18 @@ export const FILLS: { fillFrom: number; lanes: Lanes }[] = [
   { fillFrom: 3, lanes: { hihat: 'xxxx----', snare: '--x-----', tom1: '----x---', tom2: '-----x--', floor: '------xx', kick: 'x---x-x-' } },
   { fillFrom: 1, lanes: { snare: 'x-x-x-x---------', tom1: '--------x-x-----', floor: '------------x-x-', kick: 'x---x---x---x---' } },
   { fillFrom: 1, lanes: { snare: 'xx-xxx-x--------', tom2: '--------xxxx----', floor: '------------xxxx', kick: 'x---------------' } },
+  // fills that take the whole bar
+  { fillFrom: 1, lanes: { snare: 'x-x-x-x-x-x-x-x-', kick: 'x---x---x---x---' } },
+  { fillFrom: 1, lanes: { snare: 'x-x-x-x---------', tom1: '--------x-x-----', tom2: '------------x-x-', kick: 'x---x---x---x---' } },
+  { fillFrom: 1, lanes: { snare: 'x-x-x-x---------', tom2: '--------x-x-----', floor: '------------x-x-', kick: 'x-------x-------' } },
+  { fillFrom: 1, lanes: { snare: 'x---x---x---x---', tom1: '--x---x---------', floor: '----------x---x-', kick: 'x-------x-------' } },
+  { fillFrom: 1, lanes: { snare: 'xxxx----xxxx----', tom1: '----xxxx--------', floor: '------------xxxx', kick: 'x-------x-------' } },
+  { fillFrom: 1, lanes: { snare: 'x-x-xxxx--------', tom1: '--------x-x-xx--', floor: '--------------xx', kick: 'x-------x-------' } },
+  { fillFrom: 1, lanes: { tom1: 'x-x-x-x---------', tom2: '--------x-x-----', floor: '------------x-x-', kick: 'x---x---x---x---' } },
+  { fillFrom: 1, lanes: { snare: 'x-x-x-x---------', floor: '--------x-x-x-x-', kick: 'x-------x-------' } },
+  { fillFrom: 1, lanes: { snare: 'xxxxxxxx--------', tom2: '--------xxxx----', floor: '------------xxxx', kick: 'x---x-----------' } },
+  { fillFrom: 1, lanes: { snare: 'x-x-x-x-x-x-xxxx', kick: 'x---x---x-------' } },
+  { fillFrom: 1, lanes: { tom1: 'xxxx------------', tom2: '----xxxx--------', floor: '--------xxxx----', snare: '------------xxxx', kick: 'x---------------' } },
+  { fillFrom: 1, lanes: { snare: 'x---x---x---x---', tom1: '--x---x---x---x-', kick: 'x---x---x---x---' } },
+  { fillFrom: 1, lanes: { snare: 'x-x-x-xx--------', tom1: '--------x-xx----', tom2: '------------x-xx', kick: 'x-------x-------' } },
 ];

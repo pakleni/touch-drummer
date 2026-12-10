@@ -323,12 +323,14 @@ export function completeProgress(p: Progress & { daily?: { date?: string; second
   return { ...rest, days, lessons: rest.lessons ?? rest.history.length };
 }
 
-/** Skills that have been renamed or split, as they were called in older saves. */
-const RENAMED: Record<string, string> = { toms: 'tom-high', fill: 'fill-beat' };
+/** Skills that have been renamed or split, as they were called in older saves, and what they are now. */
+const RENAMED: Record<string, string> = { toms: 'tom-high', fill: 'fill-two' };
+/** Skills that came and went again. Nothing of theirs is carried over. */
+const REMOVED = new Set(['crash-ride', 'crash-beat']);
 
 function renameSkills(p: Progress): Progress {
   const move = <T,>(byId: Record<string, T>): Record<string, T> =>
-    Object.fromEntries(Object.entries(byId).map(([id, v]) => [RENAMED[id] ?? id, v]));
+    Object.fromEntries(Object.entries(byId).filter(([id]) => !REMOVED.has(id)).map(([id, v]) => [RENAMED[id] ?? id, v]));
   return {
     ...p,
     elements: move(p.elements),

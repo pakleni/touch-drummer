@@ -187,11 +187,11 @@ try {
   const element = (name) => page.locator('.element', { hasText: name });
   assert.match(await element('Kick on the "&"').textContent(), /Unlocked/);
   assert.match(await element('Hi-hat 8ths').textContent(), /Mastered/);
-  assert.match(await element('Crash on 1').textContent(), /Locked/);
-  await element('Ride / bell').click();
-  assert.match(await element('Ride / bell').textContent(), /Unlocked · manual/);
-  await element('Ride / bell').click();
-  assert.match(await element('Ride / bell').textContent(), /Locked/);
+  assert.match(await element('Crash hits').textContent(), /Locked/);
+  await element('Ride').click();
+  assert.match(await element('Ride').textContent(), /Unlocked · manual/);
+  await element('Ride').click();
+  assert.match(await element('Ride').textContent(), /Locked/);
   await page.screenshot({ path: SHOTS + '06-stats.png', fullPage: true });
   step('stats show the element map; elements can be unlocked by hand and are marked manual');
 
@@ -377,7 +377,7 @@ try {
     const input = { id: 'kit-1', name: 'Test Kit', state: 'connected', onmidimessage: null };
     navigator.requestMIDIAccess = async () => ({ inputs: new Map([[input.id, input]]), onstatechange: null });
     window.__send = (note, velocity, timeStamp) => input.onmidimessage?.({ data: [0x99, note, velocity], timeStamp });
-    const overrides = Object.fromEntries(['kick-and','crash1','snare-and','hat16','kick-ea','snare16','tom-high','tom-mid','tom-floor','fill-beat','fill-two','fill-bar','open','ride','crash-ride','crash-beat','ghost','accent','pedal','dkick','trip','shuffle','flam','drag','linear'].map((id) => [id, 'unlocked']));
+    const overrides = Object.fromEntries(['kick-and','crash1','snare-and','hat16','kick-ea','snare16','tom-high','tom-mid','tom-floor','fill-beat','fill-two','fill-bar','open','ride','ghost','accent','pedal','dkick','trip','shuffle','flam','drag','linear'].map((id) => [id, 'unlocked']));
     localStorage.setItem('touch-drummer', JSON.stringify({
       version: 2,
       settings: { calibration: 'skipped', lessonBars: 16, preferMusical: true },

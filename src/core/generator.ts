@@ -64,21 +64,14 @@ const FEATURES: Feature[] = [
   },
   {
     element: 'crash1',
-    fits: () => true,
-    apply: (b) => {
-      b.remove(0, 'hihat', 'ride');
-      b.add(0, 'crash');
-    },
-  },
-  {
-    element: 'crash-beat',
-    fits: (t) => binary(t) && t !== 'crashride',
-    apply: (b, _t, rng) => {
-      // A hit on a beat other than 1, usually with the kick, in place of the cymbal playing there.
-      const at = some(rng, [12, 24, 30, 36, 42], 1)[0]!;
+    fits: (t) => t !== 'crashride',
+    apply: (b, time, rng) => {
+      // A crash hit, with the kick, in place of the cymbal playing there: mostly on 1, sometimes on another beat.
+      const spots = binary(time) ? [0, 0, 0, 0, 24, 24, 30, 42, 12, 36] : [0, 0, 0, 24];
+      const at = some(rng, spots, 1)[0]!;
       b.remove(at, 'hihat', 'ride');
       b.add(at, 'crash');
-      if (rng() < 0.7 && at !== 12 && at !== 36) b.add(at, 'kick');
+      b.add(at, 'kick');
     },
   },
   {
@@ -245,14 +238,13 @@ export function generateBar(rng: Rng, unlocked: Set<string>, target?: string): B
     }
     const times: Time[] = ['hat8'];
     if (unlocked.has('hat16')) times.push('hat16');
-    if (unlocked.has('ride')) times.push('ride');
-    if (unlocked.has('crash-ride')) times.push('crashride');
+    // Keeping time on the ride and on the crash are both the ride skill.
+    if (unlocked.has('ride')) times.push('ride', 'crashride');
     if (unlocked.has('trip')) times.push('trip12');
     if (unlocked.has('shuffle')) times.push('shuffle');
     let time: Time;
     if (target === 'hat16') time = 'hat16';
-    else if (target === 'ride') time = 'ride';
-    else if (target === 'crash-ride') time = 'crashride';
+    else if (target === 'ride') time = rng() < 0.3 ? 'crashride' : 'ride';
     else if (target === 'trip') time = 'trip12';
     else if (target === 'shuffle') time = 'shuffle';
     else if (target === 'hat8') time = 'hat8';
@@ -282,6 +274,15 @@ const FILL_CELLS = {
 };
 const DRUMS: Instrument[] = ['snare', 'tom1', 'tom2', 'floor'];
 
+/** A bar that starts on a crash hit on 1, for a fill to land on. */
+function landingBar(rng: Rng, unlocked: Set<string>): Bar | null {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const bar = generateBar(rng, unlocked, 'crash1');
+    if (bar?.notes.some((n) => n.inst === 'crash' && n.tick === 0)) return bar;
+  }
+  return null;
+}
+
 /** How many beats each fill skill's fills take. */
 const FILL_BEATS: Record<string, number> = { 'fill-beat': 1, 'fill-two': 2, 'fill-bar': 4 };
 
@@ -289,7 +290,7 @@ const FILL_BEATS: Record<string, number> = { 'fill-beat': 1, 'fill-two': 2, 'fil
 export function generateFill(rng: Rng, unlocked: Set<string>, target?: string): Phrase | null {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const groove = generateBar(rng, unlocked);
-    const resolve = generateBar(rng, unlocked, 'crash1');
+    const resolve = landingBar(rng, unlocked);
     if (!groove || !resolve) return null;
 
     const open = Object.entries(FILL_BEATS).filter(([id]) => unlocked.has(id)).map(([, n]) => n);
