@@ -52,6 +52,8 @@ function emitter<T>() {
 }
 
 export const hits = emitter<PadHit>();
+/** Hits that were filtered out before they could count, and why: for the record of a lesson. */
+export const dropped = emitter<PadHit & { why: 'quiet' | 'double' }>();
 export const midiChanges = emitter<MidiState>();
 
 export let midiState: MidiState = { status: 'pending', inputs: [] };
@@ -61,10 +63,10 @@ const lastHit = new Map<string, number>();
 function dispatch(hit: PadHit) {
   const { debounceMs, minVelocity, monitorMidi } = store.get().settings;
   if (hit.source === 'midi') {
-    if (hit.velocity < minVelocity) return;
+    if (hit.velocity < minVelocity) return dropped.emit({ ...hit, why: 'quiet' });
     // Drop double triggers from the same pad.
     const key = hit.inst ?? `note-${hit.note}`;
-    if (hit.time - (lastHit.get(key) ?? -Infinity) < debounceMs) return;
+    if (hit.time - (lastHit.get(key) ?? -Infinity) < debounceMs) return dropped.emit({ ...hit, why: 'double' });
     lastHit.set(key, hit.time);
   }
   if (hit.inst && (hit.source === 'keyboard' || monitorMidi)) {

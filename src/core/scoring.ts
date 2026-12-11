@@ -268,6 +268,13 @@ export interface BarPick {
   fallback?: boolean;
 }
 
+/**
+ * A hit as it arrived, before any grading: ms from the start of the first bar as heard (the timing correction
+ * not taken off), the MIDI note (null from the keyboard), the pad (null if none is assigned) and the velocity.
+ * The last entry says why a hit was left out before grading, if it was: too soft, or a double trigger.
+ */
+export type RawHit = [number, number | null, Instrument | null, number, ('quiet' | 'double')?];
+
 /** A bar as it was played, kept so that other ways of judging can be tried on real playing later. */
 export interface BarTake extends Partial<BarPick> {
   /** The bar it was: a written bar's id, or 'gen-…' for a generated one. */
@@ -275,6 +282,12 @@ export interface BarTake extends Partial<BarPick> {
   strokes: StrokeTake[];
   /** Hits no stroke asked for: ms from the start of the bar, pad and velocity. */
   extras?: [number, Instrument, number][];
+}
+
+/** Everything kept of a lesson besides its summary. */
+export interface Recording {
+  take: BarTake[];
+  raw?: RawHit[];
 }
 
 export function takeBar({ source }: Bar, { results, extras }: Pick<BarGrade, 'results' | 'extras'>): BarTake {

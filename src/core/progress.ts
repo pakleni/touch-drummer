@@ -1,5 +1,5 @@
 import { ELEMENTS, INITIAL_ELEMENTS } from './elements.ts';
-import type { BarTake, Tally } from './scoring.ts';
+import type { BarTake, RawHit, Recording, Tally } from './scoring.ts';
 
 // ALPHA, MIN_BARS and HYSTERESIS were tuned by simulating players: a steady one masters a focus
 // skill in about 4 lessons, and one bad bar after that rarely costs the mastery.
@@ -52,6 +52,8 @@ export interface LessonRecord {
   elements: Record<string, { n: number; ok: number; bars?: number; err?: number; beats?: number; errBeats?: number }>;
   /** Every bar as it was played. Lessons from before this was kept have none, nor what follows. */
   take?: BarTake[];
+  /** Every hit as it arrived, including those left out of the grading and those on unassigned pads. */
+  raw?: RawHit[];
   /** What the lesson was built around when it was planned: the skill, whether it was still being eased in, and the skills open. */
   focus?: string | null;
   easing?: boolean;
@@ -314,18 +316,18 @@ export function applyLesson(p: Progress, bpm: number, tallies: Record<string, Ta
 }
 
 /** The recordings taken out of the lessons, by when each lesson was played, and the progress without them. */
-export function splitTakes(p: Progress): { progress: Progress; takes: Map<number, BarTake[]> } {
-  const takes = new Map<number, BarTake[]>();
-  const history = p.history.map(({ take, ...rest }) => {
-    if (take) takes.set(rest.at, take);
+export function splitTakes(p: Progress): { progress: Progress; takes: Map<number, Recording> } {
+  const takes = new Map<number, Recording>();
+  const history = p.history.map(({ take, raw, ...rest }) => {
+    if (take) takes.set(rest.at, raw ? { take, raw } : { take });
     return rest;
   });
   return { progress: takes.size ? { ...p, history } : p, takes };
 }
 
 /** Put recordings back into the lessons they belong to, as they are in an export. */
-export function joinTakes(p: Progress, takes: Map<number, BarTake[]>): Progress {
-  return { ...p, history: p.history.map((h) => (takes.has(h.at) ? { ...h, take: takes.get(h.at) } : h)) };
+export function joinTakes(p: Progress, takes: Map<number, Recording>): Progress {
+  return { ...p, history: p.history.map((h) => (takes.has(h.at) ? { ...h, ...takes.get(h.at) } : h)) };
 }
 
 /** Lessons whose strokes are still kept. */

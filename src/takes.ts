@@ -1,4 +1,4 @@
-import type { BarTake } from './core/scoring.ts';
+import type { Recording } from './core/scoring.ts';
 
 /**
  * The stroke recordings, one entry per lesson keyed by when it was played. They are by far the largest
@@ -74,17 +74,18 @@ export const takes = {
   },
 
   /** Keep these recordings, replacing any with the same lesson. Whether it worked. */
-  put: (entries: Map<number, BarTake[]>): Promise<boolean> =>
+  put: (entries: Map<number, Recording>): Promise<boolean> =>
     use('readwrite', false, (store) => {
       for (const [at, take] of entries) store.put(take, at);
       return true;
     }),
 
   /** Every recording, or null if they couldn't be read (which isn't the same as there being none). */
-  async all(): Promise<Map<number, BarTake[]> | null> {
-    return use<Map<number, BarTake[]> | null>('readonly', null, async (store) => {
+  async all(): Promise<Map<number, Recording> | null> {
+    return use<Map<number, Recording> | null>('readonly', null, async (store) => {
       const [keys, values] = await Promise.all([request(store.getAllKeys()), request(store.getAll())]);
-      return new Map(keys.map((key, i) => [Number(key), values[i] as BarTake[]]));
+      // The first recordings were only the bars; later ones carry the raw hits too.
+      return new Map(keys.map((key, i) => [Number(key), (Array.isArray(values[i]) ? { take: values[i] } : values[i]) as Recording]));
     });
   },
 
@@ -95,7 +96,7 @@ export const takes = {
     }),
 
   /** Swap all the recordings for these in one step, so that if it fails the old ones are still there. Whether it worked. */
-  replaceAll: (entries: Map<number, BarTake[]>): Promise<boolean> =>
+  replaceAll: (entries: Map<number, Recording>): Promise<boolean> =>
     use('readwrite', false, (store) => {
       store.clear();
       for (const [at, take] of entries) store.put(take, at);

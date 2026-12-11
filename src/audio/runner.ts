@@ -1,8 +1,8 @@
 import { type BarStatus, LessonFlow } from '../core/flow.ts';
 import { BAR, type Bar, barMs, type Phrase, PPQ } from '../core/music.ts';
-import { type BarPick, type BarTake, type GradeOptions, gradeBar, type Hit, type Result, takeBar, type Tally, tally, usedHitIds } from '../core/scoring.ts';
+import { type BarPick, type BarTake, type RawHit, type GradeOptions, gradeBar, type Hit, type Result, takeBar, type Tally, tally, usedHitIds } from '../core/scoring.ts';
 import { GRACE_GAP_MS } from '../core/scoring.ts';
-import { hits as padHits } from '../input/input.ts';
+import { dropped as padDropped, hits as padHits } from '../input/input.ts';
 import { audio } from './engine.ts';
 
 export interface RunnerConfig {
@@ -50,6 +50,8 @@ export interface LessonSummary {
   tallies: Record<string, Tally>;
   /** Every bar as it was played, in order. */
   take: BarTake[];
+  /** Every hit as it arrived, including those left out and those on unassigned pads. */
+  raw: RawHit[];
   seconds: number;
 }
 
@@ -96,6 +98,7 @@ export class Runner {
   private dirty = true;
   private tallies: Record<string, Tally> = {};
   private take: BarTake[] = [];
+  private raw: RawHit[] = [];
   private strokes = 0;
   private accurate = 0;
   private offSum = 0;
@@ -143,11 +146,18 @@ export class Runner {
     this.timer = window.setInterval(() => this.schedule(), INTERVAL_MS);
     this.schedule();
     if (!this.cfg.demo) {
-      this.offHits = padHits.on((h) => {
+      const offHits = padHits.on((h) => {
+        const at = this.position(h.time);
+        this.raw.push([Math.round(at), h.note ?? null, h.inst ?? null, h.velocity]);
         if (!h.inst) return;
-        this.hits.push({ inst: h.inst, velocity: h.velocity, time: this.position(h.time) - this.cfg.latencyMs, id: this.nextId++ });
+        this.hits.push({ inst: h.inst, velocity: h.velocity, time: at - this.cfg.latencyMs, id: this.nextId++ });
         this.dirty = true;
       });
+      const offDropped = padDropped.on((h) => this.raw.push([Math.round(this.position(h.time)), h.note ?? null, h.inst ?? null, h.velocity, h.why]));
+      this.offHits = () => {
+        offHits();
+        offDropped();
+      };
     }
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -300,6 +310,7 @@ export class Runner {
       offCount: this.offCount,
       tallies: this.tallies,
       take: this.take,
+      raw: this.raw,
       seconds: ((this.slot + 1) * this.slotMs + COUNT_IN_BEATS * this.beatMs) / 1000,
     });
   }

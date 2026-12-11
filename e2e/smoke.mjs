@@ -91,7 +91,7 @@ const setTempo = async (page, bpm) => {
  * is played in each bar-long slot (so a repeated bar appears twice), `skip` drops notes to make
  * mistakes ('first' drops a bar's first note, which every bar has), and `late` is how far behind the click the "kit" is.
  */
-async function play(page, { start, bpm, slots, skip = {}, late = 0, shot }) {
+async function play(page, { start, bpm, slots, skip = {}, late = 0, shot, stray = false }) {
   await page.evaluate(() => (window.__waiting = true));
   await start();
   await page.waitForFunction(() => window.__first && !window.__waiting);
@@ -108,7 +108,7 @@ async function play(page, { start, bpm, slots, skip = {}, late = 0, shot }) {
     return ctx.currentTime >= when + lead && stamp.performanceTime > 0 && Math.abs(exact - rough) < 100;
   }, (2.5 * 60) / bpm);
   await page.evaluate(
-    ({ plan, order, skip, late, bpm, PAD }) => {
+    ({ plan, order, skip, late, bpm, PAD, stray }) => {
       const { when, ctx } = window.__first;
       const stamp = ctx.getOutputTimestamp();
       const beat = 60000 / bpm;
@@ -127,9 +127,11 @@ async function play(page, { start, bpm, slots, skip = {}, late = 0, shot }) {
           }
         }
       });
+      // A hit on a note with no pad, in the middle of the first bar.
+      if (stray) setTimeout(() => window.__send(99, 90, origin + 2 * beat), Math.max(0, origin + 2 * beat - performance.now()));
       window.__first = null;
     },
-    { plan, order, skip, late, bpm, PAD },
+    { plan, order, skip, late, bpm, PAD, stray },
   );
   if (shot) {
     await page.waitForTimeout(countIn + 2.4 * 4 * (60000 / bpm));
@@ -185,9 +187,10 @@ try {
   await page.getByTestId('staff').locator('svg').first().waitFor();
 
   // ---- Lesson 1: start with the kick pad, play it cleanly ---------------------------------
-  const one = await play(page, { start: () => hitPad(page, 'kick'), bpm: 150, shot: '03-playing.png' });
+  const one = await play(page, { start: () => hitPad(page, 'kick'), bpm: 150, shot: '03-playing.png', stray: true });
   assert.equal(one.plan.length, 8);
   assert.equal(one.accuracy, 100);
+  assert.equal(await page.getByTestId('unmapped').count(), 1, 'the notice stays for a hit during the lesson, which is not graded');
   assert.equal(one.mistakes, 0);
   await page.screenshot({ path: SHOTS + '04-results.png', fullPage: true });
   const afterOne = await saved(page);
@@ -197,8 +200,10 @@ try {
   assert.deepEqual([record.replay, record.input, record.open], [false, 'kit', ['hat8', 'kick13', 'snare24']]);
   assert.ok(record.focus && record.version && Math.abs(record.grading.toleranceMs - 100 / 3) < 0.01, JSON.stringify(record.grading));
   assert.equal(record.take, undefined, 'the recordings are kept apart from the save');
-  const [[at, take], ...others] = await recordings(page);
+  const [[at, { take, raw }], ...others] = await recordings(page);
   assert.deepEqual([at, take.length, others.length], [record.at, 8, 0]);
+  assert.ok(raw.length >= 8 && raw.every((h) => h.length >= 4 && typeof h[0] === 'number'), 'every hit was kept as it arrived');
+  assert.ok(raw.some((h) => h[1] === 99 && h[2] === null), 'including the one on the unassigned note');
   assert.ok(take.every((bar) => bar.source && bar.why && bar.target && bar.strokes.every((s) => s[3] !== null)), 'every stroke was recorded as played');
   step(`lesson 1 played from a kick hit: 8 bars, ${one.accuracy}% accurate`);
 
@@ -211,7 +216,7 @@ try {
   await page.getByRole('button', { name: 'Reset progress' }).click();
   assert.deepEqual(await recordings(page), [], 'resetting clears them');
   await page.locator('input[type=file]').setInputFiles(file);
-  assert.deepEqual((await recordings(page)).map(([key, value]) => [key, value.length]), [[record.at, 8]], 'importing brings them back');
+  assert.deepEqual((await recordings(page)).map(([key, value]) => [key, value.take.length, value.raw.length > 0]), [[record.at, 8, true]], 'importing brings them back');
   assert.equal((await saved(page)).progress.history[0].take, undefined);
   step('recordings are kept apart from the save, exported with it and restored by an import');
 
@@ -240,7 +245,7 @@ try {
   await setTempo(failing, 150);
   await play(failing, { start: () => hitPad(failing, 'kick'), bpm: 150 });
   const kept = (await saved(failing)).progress.history[0];
-  assert.equal(kept.take.length, 8, 'the lesson kept its recording when it could not be stored apart');
+  assert.ok(kept.take.length === 8 && kept.raw.length >= 8, 'the lesson kept its recording when it could not be stored apart');
   errors.splice(0, errors.length, ...errors.filter((e) => !e.startsWith('Could not use the stroke recordings.')));
   step('a recording that cannot be stored apart stays with its lesson');
 

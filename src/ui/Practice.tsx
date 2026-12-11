@@ -19,6 +19,11 @@ import { useMidi } from './useMidi.ts';
 /** Pad hits this soon after a lesson are the tail of the playing, not a command. */
 const PAD_GUARD_MS = 1500;
 
+/** Notes already reported as unassigned, for as long as the page is open. */
+const warned = new Set<number>();
+/** The latest of them, which the notice keeps naming when the page is opened again. */
+let lastUnmapped: number | null = null;
+
 /** What is recorded with a lesson besides what was played. */
 type LessonContext = Pick<LessonRecord, 'focus' | 'easing' | 'open' | 'replay' | 'input' | 'grading' | 'version'>;
 
@@ -51,8 +56,7 @@ export function Practice() {
   const [result, setResult] = useState<LessonResult | null>(null);
   const [blocked, setBlocked] = useState(false);
   /** A MIDI note with no drum assigned that was just hit, until the next lesson starts or it is assigned. */
-  const [unmapped, setUnmapped] = useState<number | null>(null);
-  const warned = useRef(new Set<number>());
+  const [unmapped, setUnmapped] = useState<number | null>(lastUnmapped);
   const runner = useRef<Runner | null>(null);
   const starting = useRef(false);
   const endedAt = useRef(-Infinity);
@@ -86,7 +90,7 @@ export function Practice() {
         seconds: summary.seconds,
         elements: Object.fromEntries(Object.entries(summary.tallies).map(([id, t]) => [id, { n: t.n, ok: t.ok, bars: t.bars, err: t.errBars, beats: t.beats, errBeats: t.errBeats }])),
         // Kept in their own place when there is one; otherwise with the rest.
-        ...(kept ? {} : { take: summary.take }),
+        ...(kept ? {} : { take: summary.take, raw: summary.raw }),
         ...context,
       };
       const timing = { offSum: summary.offSum, offCount: summary.offCount };
@@ -94,10 +98,10 @@ export function Practice() {
       recordPracticeTime(summary.seconds);
       if (kept) {
         const lessons = () => new Set(store.get().progress.history.map((h) => h.at));
-        void takes.put(new Map([[record.at, summary.take]])).then((ok) => {
+        void takes.put(new Map([[record.at, { take: summary.take, raw: summary.raw }]])).then((ok) => {
           if (ok) return takes.keepOnly(lessons());
           // It couldn't be put away, so it stays with the lesson, as it would without IndexedDB.
-          store.progress((p) => ({ ...p, history: p.history.map((h) => (h.at === record.at ? { ...h, take: summary.take } : h)) }));
+          store.progress((p) => ({ ...p, history: p.history.map((h) => (h.at === record.at ? { ...h, take: summary.take, raw: summary.raw } : h)) }));
         });
       }
     }
@@ -119,7 +123,6 @@ export function Practice() {
     starting.current = false;
     if (!ok) return setBlocked(true);
     setBlocked(false);
-    setUnmapped(null);
     const replayed = planPlayed.current;
     if (!demo) planPlayed.current = true;
     (document.activeElement as HTMLElement | null)?.blur();
@@ -198,8 +201,9 @@ export function Practice() {
   useEffect(
     () =>
       padHits.on((h) => {
-        if (h.inst || h.note === undefined || warned.current.has(h.note)) return;
-        warned.current.add(h.note);
+        if (h.inst || h.note === undefined || warned.has(h.note)) return;
+        warned.add(h.note);
+        lastUnmapped = h.note;
         setUnmapped(h.note);
       }),
     [],
@@ -288,7 +292,7 @@ export function Practice() {
             )}
           </>
         )}
-        {unmapped !== null && !running && !noteMap[unmapped] && (
+        {unmapped !== null && !noteMap[unmapped] && (
           <p class="notice" data-testid="unmapped">
             {t('Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.', { note: unmapped, where: t('Kit and timing') })}
           </p>
