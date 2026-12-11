@@ -197,7 +197,6 @@ test('a fill and the bar that resolves it are played in order like any other bar
   assert.equal(flow.pointer, 2, 'a mistake in the fill does not send you back');
   flow.complete(true);
   assert.ok(flow.finished);
-  assert.equal(flow.totalAttempts, 3);
 });
 
 test('calibration takes the median and rejects too few taps', () => {

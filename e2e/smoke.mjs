@@ -353,7 +353,7 @@ try {
   // ---- Data saved by the second version keeps everything but the old skill measures --------
   const v2 = await newPage({}, () => {
     navigator.requestMIDIAccess = async () => ({ inputs: new Map(), onstatechange: null });
-    const history = [{ at: 1, bpm: 80, bars: 8, attempts: 8, failed: 0, accuracy: 0.9, seconds: 30, elements: { hat8: { n: 30, ok: 27 } } }];
+    const history = [{ at: 1, bpm: 80, bars: 8, failed: 0, accuracy: 0.9, seconds: 30, elements: { hat8: { n: 30, ok: 27 } } }];
     const elements = { hat8: { 80: { recent: [{ n: 30, ok: 27, off: 60, m: 30 }], n: 30, ok: 27 } } };
     localStorage.setItem('touch-drummer', JSON.stringify({
       version: 2,

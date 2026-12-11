@@ -45,7 +45,6 @@ export interface LessonRecord {
   at: number;
   bpm: number;
   bars: number;
-  attempts: number;
   failed: number;
   accuracy: number;
   seconds: number;

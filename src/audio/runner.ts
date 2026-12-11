@@ -26,8 +26,7 @@ export interface RunnerState {
   /** The bar being played. */
   pointer: number;
   status: BarStatus[];
-  attempts: number[];
-  /** The latest attempt at each bar. */
+  /** How each bar was played. */
   results: Record<number, Result[]>;
   /** Hits no stroke asked for, per bar. */
   extras: Record<number, Hit[]>;
@@ -37,7 +36,6 @@ export interface RunnerState {
 export interface LessonSummary {
   bpm: number;
   bars: number;
-  attempts: number;
   failedAttempts: number;
   /** How many hits were detected, however well placed. */
   hits: number;
@@ -112,7 +110,6 @@ export class Runner {
       bars: this.flow.bars,
       pointer: 0,
       status: [...this.flow.status],
-      attempts: [...this.flow.attempts],
       results: {},
       extras: {},
       failedAttempts: 0,
@@ -268,18 +265,11 @@ export class Runner {
     this.flow.complete(passed);
     this.state.bars = this.flow.bars;
     this.state.status = [...this.flow.status];
-    this.state.attempts = [...this.flow.attempts];
     this.state.failedAttempts = this.flow.failedAttempts;
     if (this.flow.finished) {
       this.state.pointer = was;
       this.finish();
       return;
-    }
-    // Going back over a bar clears its old marks.
-    for (let k = this.flow.pointer; k <= was; k++) {
-      if (this.flow.status[k] !== 'todo') continue;
-      delete this.state.results[k];
-      delete this.state.extras[k];
     }
     this.index = this.flow.pointer;
     delete this.state.results[this.index];
@@ -299,7 +289,6 @@ export class Runner {
     this.onDone({
       bpm: this.cfg.bpm,
       bars: this.flow.bars.length,
-      attempts: this.flow.totalAttempts,
       failedAttempts: this.flow.failedAttempts,
       hits: this.hits.length,
       strokes: this.strokes,

@@ -76,7 +76,6 @@ export function Practice() {
         at: Date.now(),
         bpm,
         bars: summary.bars,
-        attempts: summary.attempts,
         failed: summary.failedAttempts,
         accuracy: summary.accuracy,
         seconds: summary.seconds,
@@ -213,7 +212,6 @@ export function Practice() {
   }, [running]);
 
   const padName = (i: typeof settings.padRetry) => (kit ? tx(INSTRUMENT_NAMES[i]) : (keyFor(i) ?? tx(INSTRUMENT_NAMES[i])));
-  const passed = snap ? snap.status.filter((s) => s === 'pass').length : 0;
 
   return (
     <div class="practice">
@@ -258,7 +256,7 @@ export function Practice() {
             )}
             {running && (
               <div class="running">
-                <span>{t('Bar {n} of {m}', { n: Math.min(passed + 1, snap!.bars.length), m: snap!.bars.length })}</span>
+                <span>{t('Bar {n} of {m}', { n: Math.min(snap!.pointer + 1, snap!.bars.length), m: snap!.bars.length })}</span>
                 <button type="button" class="link" onClick={abort}>{t('Stop (Esc)')}</button>
               </div>
             )}

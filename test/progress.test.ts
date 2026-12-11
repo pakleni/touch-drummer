@@ -25,7 +25,7 @@ import {
 import { emptyTally, type Tally } from '../src/core/scoring.ts';
 
 const TOL = 50;
-const record = (bpm: number, failed = 0): LessonRecord => ({ at: 0, bpm, bars: 8, attempts: 8, failed, accuracy: 1, seconds: 30, elements: {} });
+const record = (bpm: number, failed = 0): LessonRecord => ({ at: 0, bpm, bars: 8, failed, accuracy: 1, seconds: 30, elements: {} });
 
 interface Play {
   /** Average offset, ms; strokes alternate this ± spread. */
@@ -247,7 +247,7 @@ test('every day played is kept, and the calendar shades it by the goal', () => {
 
 test('an older save keeps its progress under the skills that replaced the old ones', () => {
   const stat = { off: 3, sq: 40, tw: 1, err: 0.05, ew: 1, bars: 20, mastered: true };
-  const old = { ...newProgress(), elements: { toms: { '80': stat } }, overrides: { toms: 'unlocked' as const }, opened: { toms: 80 }, history: [{ at: 1, bpm: 80, bars: 8, attempts: 8, failed: 0, accuracy: 1, seconds: 30, elements: { toms: { n: 4, ok: 4, bars: 2, err: 0 } } }] };
+  const old = { ...newProgress(), elements: { toms: { '80': stat } }, overrides: { toms: 'unlocked' as const }, opened: { toms: 80 }, history: [{ at: 1, bpm: 80, bars: 8, failed: 0, accuracy: 1, seconds: 30, elements: { toms: { n: 4, ok: 4, bars: 2, err: 0 } } }] };
   const p = reviveProgress(old as never);
   assert.deepEqual(p.elements['tom-high'], { '80': stat });
   assert.equal(p.elements.toms, undefined);
@@ -280,7 +280,7 @@ test('old fill progress goes to long fills, and skills that were removed leave n
 
 test('older saves get their days and lesson count from the history', () => {
   const at = (d: number) => new Date(2026, 11, d, 20).getTime();
-  const rec = (when: number, seconds: number) => ({ at: when, bpm: 80, bars: 8, attempts: 8, failed: 0, accuracy: 1, seconds, elements: {} });
+  const rec = (when: number, seconds: number) => ({ at: when, bpm: 80, bars: 8, failed: 0, accuracy: 1, seconds, elements: {} });
   const old = { ...newProgress(), days: undefined, lessons: undefined, history: [rec(at(3), 60), rec(at(3), 90), rec(at(4), 30)], daily: { date: '2026-12-04', seconds: 75 } };
   const p = reviveProgress(old as never);
   assert.deepEqual(p.days, { '2026-12-03': 150, '2026-12-04': 75 }, "today's total also counted a stopped lesson");
@@ -305,7 +305,7 @@ test('skills that were merged keep the measures of both', () => {
   const p = reviveProgress({
     elements: { drag: { '80': stat(2), '90': stat(3) }, flam: { '80': stat(1) }, linear: { '80': stat(4) } },
     opened: { flam: 80, drag: 90 },
-    history: [{ at: 1, bpm: 80, bars: 8, attempts: 8, failed: 0, accuracy: 1, seconds: 20, elements: { flam: { n: 2, ok: 1 }, drag: { n: 3, ok: 3 }, linear: { n: 4, ok: 4 } } }],
+    history: [{ at: 1, bpm: 80, bars: 8, failed: 0, accuracy: 1, seconds: 20, elements: { flam: { n: 2, ok: 1 }, drag: { n: 3, ok: 3 }, linear: { n: 4, ok: 4 } } }],
   });
   assert.deepEqual(p.elements, { grace: { '80': stat(1), '90': stat(3) } }, 'flams count where both were played');
   assert.deepEqual(p.opened, { grace: 90 });
