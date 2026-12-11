@@ -308,7 +308,9 @@ function Data() {
   const download = async () => {
     // The recordings are kept apart; they go back into their lessons for the file.
     const state = store.get();
-    const whole = { ...state, progress: joinTakes(state.progress, await takes.all()) };
+    const recorded = await takes.all();
+    if (!recorded) setMessage(t('The stroke recordings could not be read, so this export has none.'));
+    const whole = { ...state, progress: joinTakes(state.progress, recorded ?? new Map()) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(whole)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
@@ -337,11 +339,9 @@ function Data() {
                 if (confirm(t('Replace your current progress and settings with this file?'))) {
                   // The file has its recordings inside the lessons; they are kept apart again here.
                   const { progress, takes: found } = splitTakes(next.progress);
-                  if (takes.available()) {
-                    await takes.clear();
-                    await takes.put(found);
-                    store.set({ ...next, progress });
-                  } else store.set(next);
+                  // All or nothing: if the recordings can't be put away, they stay in the lessons and nothing is lost.
+                  if (takes.available() && (await takes.replaceAll(found))) store.set({ ...next, progress });
+                  else store.set(next);
                   setMessage(t('Imported.'));
                 }
               } catch (error) {

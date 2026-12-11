@@ -1,6 +1,6 @@
 import { type BarStatus, LessonFlow } from '../core/flow.ts';
 import { BAR, type Bar, barMs, type Phrase, PPQ } from '../core/music.ts';
-import { type BarPick, type BarTake, type GradeOptions, gradeBar, type Hit, type Result, takeBar, type Tally, tally } from '../core/scoring.ts';
+import { type BarPick, type BarTake, type GradeOptions, gradeBar, type Hit, type Result, takeBar, type Tally, tally, usedHitIds } from '../core/scoring.ts';
 import { GRACE_GAP_MS } from '../core/scoring.ts';
 import { hits as padHits } from '../input/input.ts';
 import { audio } from './engine.ts';
@@ -245,8 +245,9 @@ export class Runner {
     if (!this.cfg.demo) {
       const grade = gradeBar(bar, this.relative(this.slot), this.cfg.bpm, this.cfg.grade);
       passed = grade.passed;
+      // A hit this bar used, even as a wrong pad, is not for the next bar to count again.
+      for (const id of usedHitIds(grade.results)) this.claimed.add(id);
       for (const r of grade.results) {
-        if (r.hit?.id !== undefined) this.claimed.add(r.hit.id);
         this.strokes++;
         if (r.accurate) this.accurate++;
         if (r.offset !== undefined) {

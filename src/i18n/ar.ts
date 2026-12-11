@@ -252,6 +252,7 @@ export const ar: Dict = {
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'يُقاس التوقيت مقارنةً ببقية الإيقاع. تُتقَن المهارة حين تظهر في عدد كافٍ من المازورات وتكون المقاييس الثلاثة ضمن حدودها.',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'مدى القرب من النقرة الذي يُعدّ دقيقًا. ويحدد أيضًا صعوبة الإتقان: يجب أن يبقى متوسط المهارة ضمن ربعه، وضرباتها ضمن نصفه.',
   'This is for 100 BPM: slower tempos allow more, and faster ones less, in proportion to the beat.': 'هذا لسرعة 100 نبضة في الدقيقة: السرعات الأبطأ تسمح بهامش أكبر والأسرع بهامش أقل، بما يتناسب مع النبضة.',
+  'The stroke recordings could not be read, so this export has none.': 'تعذّرت قراءة تسجيلات الضربات، لذلك لا يحتوي هذا التصدير على أي منها.',
   'Keyboard keys': 'مفاتيح لوحة المفاتيح',
   'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'تعزف لوحة المفاتيح الطبول عند عدم توصيل طقم. لإضافة مفتاح، اضغط «تعلّم» ثم المفتاح.',
   'Remove key {key}': 'إزالة المفتاح {key}',

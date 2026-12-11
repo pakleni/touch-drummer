@@ -246,6 +246,7 @@ export const ur: Dict = {
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'ٹائمنگ گروو کے باقی حصے کے مقابلے میں ماپی جاتی ہے۔ مہارت تب عبور ہوتی ہے جب وہ کافی بارز میں بجی ہو اور تینوں اپنی حد میں ہوں۔',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'کلک کے کتنا قریب درست مانا جائے۔ یہ مہارت کی مشکل بھی طے کرتا ہے: مہارت کا اوسط اس کے چوتھائی کے اندر اور اسٹروک اس کے آدھے کے اندر رہنے چاہییں۔',
   'This is for 100 BPM: slower tempos allow more, and faster ones less, in proportion to the beat.': 'یہ 100 BPM کے لیے ہے: سست رفتار پر زیادہ اور تیز رفتار پر کم گنجائش ملتی ہے، بیٹ کے تناسب سے۔',
+  'The stroke recordings could not be read, so this export has none.': 'اسٹروک ریکارڈنگز پڑھی نہیں جا سکیں، اس لیے اس برآمد میں کوئی نہیں ہے۔',
   'Keyboard keys': 'کی بورڈ کی کلیدیں',
   'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'جب کوئی کٹ منسلک نہ ہو تو کی بورڈ سے ڈرم بجتے ہیں۔ کلید شامل کرنے کے لیے «سیکھیں» دبائیں، پھر وہ کلید دبائیں۔',
   'Remove key {key}': 'کلید {key} ہٹائیں',

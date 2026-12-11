@@ -253,6 +253,7 @@ export const pt: Dict = {
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'O tempo é medido em relação ao resto do groove. Uma habilidade é dominada quando aparece em compassos suficientes e as três medidas estão dentro dos limites.',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'Quão perto do clique conta como preciso. Também define a dificuldade do domínio: a média de uma habilidade deve ficar dentro de um quarto disso, e as batidas dentro da metade.',
   'This is for 100 BPM: slower tempos allow more, and faster ones less, in proportion to the beat.': 'Isso vale para 100 BPM: andamentos mais lentos permitem mais e os mais rápidos menos, em proporção ao tempo.',
+  'The stroke recordings could not be read, so this export has none.': 'Não foi possível ler as gravações das batidas, então esta exportação não as inclui.',
   'Keyboard keys': 'Teclas do teclado',
   'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'Sem bateria conectada, o teclado toca a bateria. Para adicionar uma tecla, clique em Aprender e depois pressione a tecla.',
   'Remove key {key}': 'Remover a tecla {key}',

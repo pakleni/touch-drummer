@@ -6,6 +6,8 @@ import type { BarTake } from './core/scoring.ts';
  */
 const DB = 'touch-drummer-recordings';
 const STORE = 'takes';
+/** A browser that doesn't answer in this long is treated as having no IndexedDB, so the app still starts. */
+const OPEN_TIMEOUT_MS = 4000;
 
 let db: IDBDatabase | null = null;
 
@@ -42,13 +44,29 @@ export const takes = {
 
   async open(): Promise<void> {
     if (db || !globalThis.indexedDB) return;
+    let gaveUp = false;
     try {
       db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          gaveUp = true;
+          reject(new Error('IndexedDB did not answer'));
+        }, OPEN_TIMEOUT_MS);
         const r = indexedDB.open(DB, 1);
         r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-        r.onsuccess = () => resolve(r.result);
-        r.onerror = () => reject(r.error);
-        r.onblocked = () => reject(new Error('blocked'));
+        r.onsuccess = () => {
+          clearTimeout(timer);
+          // Too late: the app has gone on without it, so don't start using it halfway.
+          if (gaveUp) r.result.close();
+          else resolve(r.result);
+        };
+        r.onerror = () => {
+          clearTimeout(timer);
+          reject(r.error);
+        };
+        r.onblocked = () => {
+          clearTimeout(timer);
+          reject(new Error('blocked'));
+        };
       });
     } catch (error) {
       console.warn('Stroke recordings will stay with the rest of the save.', error);
@@ -62,8 +80,9 @@ export const takes = {
       return true;
     }),
 
-  async all(): Promise<Map<number, BarTake[]>> {
-    return use('readonly', new Map<number, BarTake[]>(), async (store) => {
+  /** Every recording, or null if they couldn't be read (which isn't the same as there being none). */
+  async all(): Promise<Map<number, BarTake[]> | null> {
+    return use<Map<number, BarTake[]> | null>('readonly', null, async (store) => {
       const [keys, values] = await Promise.all([request(store.getAllKeys()), request(store.getAll())]);
       return new Map(keys.map((key, i) => [Number(key), values[i] as BarTake[]]));
     });
@@ -75,5 +94,14 @@ export const takes = {
       for (const key of await request(store.getAllKeys())) if (!lessons.has(Number(key))) store.delete(key);
     }),
 
-  clear: (): Promise<void> => use('readwrite', undefined, (store) => void store.clear()),
+  /** Swap all the recordings for these in one step, so that if it fails the old ones are still there. Whether it worked. */
+  replaceAll: (entries: Map<number, BarTake[]>): Promise<boolean> =>
+    use('readwrite', false, (store) => {
+      store.clear();
+      for (const [at, take] of entries) store.put(take, at);
+      return true;
+    }),
+
+  /** Whether they were all thrown away. */
+  clear: (): Promise<boolean> => use('readwrite', false, (store) => (store.clear(), true)),
 };

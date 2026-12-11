@@ -253,6 +253,7 @@ export const en = {
   'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.',
   'Your browser ran out of space, so the stroke recordings of your older lessons were removed to keep saving. Export a copy to keep the rest.': 'Your browser ran out of space, so the stroke recordings of your older lessons were removed to keep saving. Export a copy to keep the rest.',
   'This is for 100 BPM: slower tempos allow more, and faster ones less, in proportion to the beat.': 'This is for 100 BPM: slower tempos allow more, and faster ones less, in proportion to the beat.',
+  'The stroke recordings could not be read, so this export has none.': 'The stroke recordings could not be read, so this export has none.',
   'Beats without mistakes, last {n} lessons': 'Beats without mistakes, last {n} lessons',
   'Beats without mistakes, last {n} lessons|one': 'Beats without mistakes, last lesson',
   '{name}: beats without mistakes by lesson': '{name}: beats without mistakes by lesson',

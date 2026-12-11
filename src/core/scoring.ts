@@ -103,6 +103,10 @@ function windows(times: number[]): number {
   return Math.max(MIN_WINDOW_MS, Math.min(MAX_WINDOW_MS, gap * 0.75));
 }
 
+/** The hits a graded bar has used: those that matched a stroke, and those that stood in for a missed one on another pad. */
+export const usedHitIds = (results: Result[]): number[] =>
+  results.flatMap((r) => [r.hit?.id, r.stray?.id]).filter((id): id is number => id !== undefined);
+
 export interface BarGrade {
   results: Result[];
   /** Hits in this bar that no stroke asked for. */

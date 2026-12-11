@@ -226,6 +226,32 @@ try {
   assert.equal((await saved(moved)).progress.history[0].take, undefined, 'taken out of the save');
   assert.deepEqual((await recordings(moved)).map(([key]) => key), [5], 'and put with the other recordings');
   step('an older save has its recordings moved out of the way');
+
+  // A recording that can't be put away stays with its lesson, and a browser that never answers doesn't stop the app.
+  const failing = await newPage();
+  await failing.context().addInitScript(() => {
+    IDBObjectStore.prototype.put = function () {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await failing.goto(url);
+  await failing.getByRole('button', { name: 'Skip for now' }).click();
+  await failing.getByTestId('staff').locator('svg').first().waitFor();
+  await setTempo(failing, 150);
+  await play(failing, { start: () => hitPad(failing, 'kick'), bpm: 150 });
+  const kept = (await saved(failing)).progress.history[0];
+  assert.equal(kept.take.length, 8, 'the lesson kept its recording when it could not be stored apart');
+  errors.splice(0, errors.length, ...errors.filter((e) => !e.startsWith('Could not use the stroke recordings.')));
+  step('a recording that cannot be stored apart stays with its lesson');
+
+  const stuck = await newPage();
+  await stuck.context().addInitScript(() => {
+    indexedDB.open = () => ({});
+  });
+  await stuck.goto(url);
+  await stuck.getByRole('button', { name: 'Skip for now' }).waitFor({ timeout: 15_000 });
+  errors.splice(0, errors.length, ...errors.filter((e) => !e.startsWith('Stroke recordings will stay')));
+  step('an IndexedDB that never answers does not keep the app from starting');
   await page.goto(url + '#practice');
   await page.getByTestId('staff').locator('svg').first().waitFor();
 

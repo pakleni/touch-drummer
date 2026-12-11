@@ -244,6 +244,7 @@ export const zh: Dict = {
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': '节奏是相对于律动的其余部分来衡量的。技能在足够多的小节中出现、且三项都在限度之内时即为掌握。',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': '离节拍多近算准确。它也决定掌握的难度：技能的平均偏差须在它的四分之一以内，击打的散布须在它的一半以内。',
   'This is for 100 BPM: slower tempos allow more, and faster ones less, in proportion to the beat.': '此设置针对 100 BPM：更慢的速度允许更大误差，更快的速度允许更小误差，与拍长成比例。',
+  'The stroke recordings could not be read, so this export has none.': '无法读取击打录音，所以这次导出不包含录音。',
   'Keyboard keys': '键盘按键',
   'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': '未连接鼓组时，用键盘打鼓。要添加按键，请点击“学习”，然后按下该键。',
   'Remove key {key}': '移除按键 {key}',

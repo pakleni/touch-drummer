@@ -5,7 +5,7 @@ import { LessonFlow } from '../src/core/flow.ts';
 import { tagBar } from '../src/core/elements.ts';
 import { parseNoteOn } from '../src/core/midimap.ts';
 import { type Bar, barMs, type Instrument, type Note, tickToMs } from '../src/core/music.ts';
-import { align, DEFAULT_GRADE, gradeBar, type Hit, takeBar, tally } from '../src/core/scoring.ts';
+import { align, DEFAULT_GRADE, gradeBar, type Hit, takeBar, tally, usedHitIds } from '../src/core/scoring.ts';
 
 const BPM = 100; // 600 ms a beat, 50 ms a tick
 const note = (tick: number, inst: Instrument, dyn: Note['dyn'] = 'normal', els = ['x'], grace?: 1 | 2): Note => ({
@@ -118,6 +118,17 @@ test('a stray hit just before the barline is an extra in the bar it leads into',
   assert.equal(lead(-150).extras.length, 0, 'earlier than that is the previous bar\'s to judge');
   const before = gradeBar(snares, [...onBeat, hit(barMs(BPM) - 100, 'kick')], BPM);
   assert.equal(before.extras.length, 0, 'and this bar leaves its last 120 ms to the next one');
+});
+
+test('a hit used as a wrong pad is used up, so the next bar does not count it as an extra', () => {
+  // The last stroke is a snare, played on a tom 40 ms late, in the last 120 ms of the bar.
+  const b = bar(note(0, 'snare'), note(36, 'snare'), note(45, 'snare'));
+  const hits = [0, 1800, 2290].map((time, i) => ({ ...hit(time, i === 2 ? 'tom1' : 'snare'), id: i }));
+  const g = gradeBar(b, hits, BPM);
+  assert.equal(g.results[2]!.grade, 'wrong');
+  assert.deepEqual(usedHitIds(g.results).sort(), [0, 1, 2], 'the stray counts as used, not only the matches');
+  const next = gradeBar(snares, [hit(-110, 'tom1')], BPM);
+  assert.equal(next.extras.length, 1, 'while a hit nobody used is still an extra of the bar it leads into');
 });
 
 test('live grading leaves strokes that can still be played pending', () => {

@@ -254,6 +254,7 @@ export const de: Dict = {
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'Das Timing wird am Rest des Grooves gemessen. Ein Skill ist gemeistert, wenn er in genug Takten vorkam und alle drei Werte in ihren Grenzen liegen.',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'Wie nah am Klick ein Schlag als genau zählt. Das bestimmt auch, wie schwer das Meistern ist: Ein Skill muss im Schnitt innerhalb eines Viertels davon bleiben, seine Schläge innerhalb der Hälfte.',
   'This is for 100 BPM: slower tempos allow more, and faster ones less, in proportion to the beat.': 'Das gilt für 100 BPM: Bei langsameren Tempi ist mehr erlaubt, bei schnelleren weniger, im Verhältnis zum Schlag.',
+  'The stroke recordings could not be read, so this export has none.': 'Die Anschlagsaufzeichnungen konnten nicht gelesen werden, daher enthält dieser Export keine.',
   'Keyboard keys': 'Tastaturbelegung',
   'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'Ohne angeschlossenes Set spielt die Tastatur das Schlagzeug. Für eine neue Taste erst auf Lernen klicken, dann die Taste drücken.',
   'Remove key {key}': 'Taste {key} entfernen',

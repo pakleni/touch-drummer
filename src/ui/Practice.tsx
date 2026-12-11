@@ -94,7 +94,11 @@ export function Practice() {
       recordPracticeTime(summary.seconds);
       if (kept) {
         const lessons = () => new Set(store.get().progress.history.map((h) => h.at));
-        void takes.put(new Map([[record.at, summary.take]])).then(() => takes.keepOnly(lessons()));
+        void takes.put(new Map([[record.at, summary.take]])).then((ok) => {
+          if (ok) return takes.keepOnly(lessons());
+          // It couldn't be put away, so it stays with the lesson, as it would without IndexedDB.
+          store.progress((p) => ({ ...p, history: p.history.map((h) => (h.at === record.at ? { ...h, take: summary.take } : h)) }));
+        });
       }
     }
     const after = elementStates(store.get().progress, bpm, tol);
