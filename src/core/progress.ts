@@ -51,8 +51,29 @@ export interface LessonRecord {
   seconds: number;
   /** Per skill: strokes and accurate ones, bars and bars with a mistake, and the same by beat. */
   elements: Record<string, { n: number; ok: number; bars?: number; err?: number; beats?: number; errBeats?: number }>;
-  /** Every bar as it was played. Lessons from before this was kept have none. */
+  /** Every bar as it was played. Lessons from before this was kept have none, nor what follows. */
   take?: BarTake[];
+  /** What the lesson was built around when it was planned: the skill, whether it was still being eased in, and the skills open. */
+  focus?: string | null;
+  easing?: boolean;
+  open?: string[];
+  /** The same bars had been played, or started, before. */
+  replay?: boolean;
+  input?: 'kit' | 'keyboard';
+  /** The settings that decide what counts as a hit and how it is graded. */
+  grading?: Grading;
+  /** The build it was played on, so that a change of rules shows in the data. */
+  version?: string;
+}
+
+export interface Grading {
+  toleranceMs: number;
+  ghostMax: number;
+  accentMin: number;
+  mergeHats: boolean;
+  latencyMs: number;
+  debounceMs: number;
+  minVelocity: number;
 }
 
 export interface Progress {

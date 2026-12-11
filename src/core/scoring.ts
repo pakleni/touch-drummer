@@ -38,6 +38,8 @@ export interface Result {
   /** Positive means late. */
   offset?: number;
   hit?: Hit;
+  /** For a 'wrong' stroke, the hit on another pad that stood in for it. */
+  stray?: Hit;
   accurate: boolean;
   dynamicOk?: boolean;
 }
@@ -164,6 +166,7 @@ export function gradeBar(bar: Bar, hits: Hit[], bpm: number, o: GradeOptions = D
     const stray = sorted.find((h) => !used.has(h) && Math.abs(h.time - r.exp.time) <= WRONG_PAD_MS);
     if (stray) {
       used.add(stray);
+      r.stray = stray;
       r.grade = 'wrong';
     }
   }
@@ -238,12 +241,30 @@ export function tally(results: Result[], into: Record<string, Tally> = {}): Reco
 /**
  * One written stroke as it was played: tick, pad, skills, how late in ms (null if not hit) and velocity.
  * A stroke written as a ghost note or accent has 'ghost' or 'accent' among its skills.
- * The last entry marks a grace note, a miss that hit another pad, or a ghost or accent at the wrong strength.
+ * Then a mark for a grace note, a miss that hit another pad, or a ghost or accent at the wrong strength,
+ * and for the wrong pad what was hit instead: pad, how late in ms and velocity.
  */
-export type StrokeTake = [number, Instrument, string[], number | null, number | null, ('grace' | 'wrong' | 'strength')?];
+export type StrokeTake = [
+  number,
+  Instrument,
+  string[],
+  number | null,
+  number | null,
+  ('grace' | 'wrong' | 'strength')?,
+  [Instrument, number, number]?,
+];
+
+/** Why a bar is in its lesson. */
+export interface BarPick {
+  /** The skill the planner was after, which a written bar may share with others. */
+  target?: string;
+  why: 'written' | 'generated' | 'repeat';
+  /** No bar could be made of what the lesson wanted to stick to, so the rule was widened. */
+  fallback?: boolean;
+}
 
 /** A bar as it was played, kept so that other ways of judging can be tried on real playing later. */
-export interface BarTake {
+export interface BarTake extends Partial<BarPick> {
   /** The bar it was: a written bar's id, or 'gen-…' for a generated one. */
   source?: string;
   strokes: StrokeTake[];
@@ -256,6 +277,7 @@ export function takeBar({ source }: Bar, { results, extras }: Pick<BarGrade, 're
     const mark = r.exp.grace ? 'grace' : r.grade === 'wrong' ? 'wrong' : r.dynamicOk === false ? 'strength' : undefined;
     const stroke: StrokeTake = [r.exp.note.tick, r.exp.note.inst, r.exp.els, r.hit ? Math.round(r.hit.time - r.exp.time) : null, r.hit?.velocity ?? null];
     if (mark) stroke.push(mark);
+    if (r.stray) stroke.push([r.stray.inst, Math.round(r.stray.time - r.exp.time), r.stray.velocity]);
     return stroke;
   });
   const take: BarTake = { source, strokes };

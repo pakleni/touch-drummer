@@ -1,6 +1,6 @@
 import { type BarStatus, LessonFlow } from '../core/flow.ts';
 import { BAR, type Bar, barMs, type Phrase, PPQ } from '../core/music.ts';
-import { type BarTake, type GradeOptions, gradeBar, type Hit, type Result, takeBar, type Tally, tally } from '../core/scoring.ts';
+import { type BarPick, type BarTake, type GradeOptions, gradeBar, type Hit, type Result, takeBar, type Tally, tally } from '../core/scoring.ts';
 import { GRACE_GAP_MS } from '../core/scoring.ts';
 import { hits as padHits } from '../input/input.ts';
 import { audio } from './engine.ts';
@@ -8,6 +8,8 @@ import { audio } from './engine.ts';
 export interface RunnerConfig {
   bpm: number;
   units: Phrase[];
+  /** Why each bar is there, to be kept with how it was played. */
+  picks?: BarPick[];
   /** Play the written bars once, to listen to them. Nothing is graded. */
   demo: boolean;
   grade: GradeOptions;
@@ -258,7 +260,7 @@ export class Runner {
       // An extra hit counts against the lesson's accuracy, though not against any one skill.
       this.strokes += grade.extras.length;
       tally(grade.results, this.tallies);
-      this.take.push(takeBar(bar, grade));
+      this.take.push({ ...takeBar(bar, grade), ...this.cfg.picks?.[this.index] });
       this.state.results[this.index] = grade.results;
       this.state.extras[this.index] = grade.extras;
     }

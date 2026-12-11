@@ -144,6 +144,10 @@ try {
   const afterOne = await saved(page);
   assert.equal(afterOne.progress.history.length, 1);
   assert.equal(afterOne.progress.tempo, 150, 'the tempo is only ever set by the player');
+  const [record] = afterOne.progress.history;
+  assert.deepEqual([record.take.length, record.replay, record.input, record.open], [8, false, 'kit', ['hat8', 'kick13', 'snare24']]);
+  assert.ok(record.focus && record.version && record.grading.toleranceMs === 50, JSON.stringify(record.grading));
+  assert.ok(record.take.every((bar) => bar.source && bar.why && bar.target && bar.strokes.every((s) => s[3] !== null)), 'every stroke was recorded as played');
   step(`lesson 1 played from a kick hit: 8 bars, ${one.accuracy}% accurate`);
 
   // ---- Lesson 2: kick = next lesson; a missed note marks the bar and the lesson goes on ----
@@ -170,6 +174,7 @@ try {
   await page.screenshot({ path: SHOTS + '05-unlocked.png', fullPage: true });
   const opened = await page.evaluate(() => JSON.parse(localStorage.getItem('touch-drummer')).progress.opened);
   assert.equal(opened['kick-and'], 150, 'mastering the first three opened kick on the "&"');
+  assert.deepEqual((await saved(page)).progress.history.map((h) => h.replay), [false, false, true]);
   step('snare = replay; once the first skills were mastered the next one opened');
 
   // ---- Listen: high tom plays the lesson without grading it -------------------------------

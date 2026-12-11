@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { audio } from '../audio/engine.ts';
 import { Runner, type RunnerState } from '../audio/runner.ts';
-import { type Plan, planLesson } from '../core/generator.ts';
-import { INSTRUMENT_NAMES, type Phrase } from '../core/music.ts';
+import { planLesson } from '../core/generator.ts';
+import { INSTRUMENT_NAMES } from '../core/music.ts';
 import { applyLesson, elementStates, elementWeights, focusOf, keepOpened, type LessonRecord, MAX_BPM, MIN_BARS, openElements, streak } from '../core/progress.ts';
 import { randomSeed } from '../core/rng.ts';
 import { rich, t, tx } from '../i18n/index.ts';
-import { hits as padHits, keyFor, kitsInUse } from '../input/input.ts';
+import { hits as padHits, keyboardActive, keyFor, kitsInUse } from '../input/input.ts';
 import { recordPracticeTime, store, useStore } from '../store.ts';
 import { Calibration } from './Calibration.tsx';
 import { Metrics } from './Metrics.tsx';
@@ -18,27 +18,34 @@ import { useMidi } from './useMidi.ts';
 /** Pad hits this soon after a lesson are the tail of the playing, not a command. */
 const PAD_GUARD_MS = 1500;
 
-function makePlan(): Plan {
+/** What is recorded with a lesson besides what was played. */
+type LessonContext = Pick<LessonRecord, 'focus' | 'easing' | 'open' | 'replay' | 'input' | 'grading' | 'version'>;
+
+function makePlan() {
   const { progress, settings } = store.get();
   const states = elementStates(progress, progress.tempo, settings.toleranceMs);
   const focus = focusOf(states);
-  return planLesson({
-    unlocked: openElements(states),
+  const open = openElements(states);
+  // A skill still being learned, with too few bars to judge, is eased in among skills already mastered.
+  const easing = !!focus && (states.find((s) => s.id === focus)?.bars ?? 0) < MIN_BARS;
+  const plan = planLesson({
+    unlocked: open,
     weights: elementWeights(states),
     focus,
-    // A skill still being learned, with too few bars to judge, is eased in among skills already mastered.
-    settling: !!focus && (states.find((s) => s.id === focus)?.bars ?? 0) < MIN_BARS,
+    settling: easing,
     familiar: states.filter((s) => s.state === 'mastered').map((s) => s.id),
     bars: settings.lessonBars,
     seed: randomSeed(),
   });
+  // Kept with the lesson as planned: by the time it is replayed, the skills may have moved on.
+  return { ...plan, planned: { focus, easing, open } };
 }
 
 export function Practice() {
   const { progress, settings } = useStore();
   const midi = useMidi();
   const kit = kitsInUse(midi).length > 0;
-  const [plan, setPlan] = useState<Plan>(makePlan);
+  const [plan, setPlan] = useState(makePlan);
   const [snap, setSnap] = useState<RunnerState | null>(null);
   const [result, setResult] = useState<LessonResult | null>(null);
   const [blocked, setBlocked] = useState(false);
@@ -60,7 +67,7 @@ export function Practice() {
     setPlan(makePlan());
   }, [progress.tempo, progress.overrides, settings.lessonBars, settings.toleranceMs]);
 
-  const finish = (summary: NonNullable<Parameters<Runner['onDone']>[0]>) => {
+  const finish = (summary: NonNullable<Parameters<Runner['onDone']>[0]>, context: LessonContext) => {
     const bpm = summary.bpm;
     const tol = store.get().settings.toleranceMs;
     const before = elementStates(store.get().progress, bpm, tol);
@@ -75,6 +82,7 @@ export function Practice() {
         seconds: summary.seconds,
         elements: Object.fromEntries(Object.entries(summary.tallies).map(([id, t]) => [id, { n: t.n, ok: t.ok, bars: t.bars, err: t.errBars, beats: t.beats, errBeats: t.errBeats }])),
         take: summary.take,
+        ...context,
       };
       const timing = { offSum: summary.offSum, offCount: summary.offCount };
       store.progress((p) => keepOpened(applyLesson(keepOpened(p, bpm, tol), bpm, summary.tallies, timing, record, tol), bpm, tol));
@@ -91,22 +99,32 @@ export function Practice() {
     });
   };
 
-  const begin = async (units: Phrase[], demo: boolean) => {
+  const begin = async (lesson: ReturnType<typeof makePlan>, demo: boolean) => {
     if (runner.current || starting.current) return;
     starting.current = true;
     const ok = await audio.resume();
     starting.current = false;
     if (!ok) return setBlocked(true);
     setBlocked(false);
+    const replayed = planPlayed.current;
     if (!demo) planPlayed.current = true;
     (document.activeElement as HTMLElement | null)?.blur();
     const s = store.get().settings;
     audio.setVolumes(s.clickVolume, s.drumVolume);
+    const grade = { toleranceMs: s.toleranceMs, ghostMax: s.ghostMax, accentMin: s.accentMin, mergeHats: s.mergeHats };
+    const context: LessonContext = {
+      ...lesson.planned,
+      replay: replayed,
+      input: keyboardActive() ? 'keyboard' : 'kit',
+      grading: { ...grade, latencyMs: s.latencyMs, debounceMs: s.debounceMs, minVelocity: s.minVelocity },
+      version: __BUILD__,
+    };
     const r = new Runner({
       bpm: store.get().progress.tempo,
-      units,
+      units: lesson.units,
+      picks: lesson.picks,
       demo,
-      grade: { toleranceMs: s.toleranceMs, ghostMax: s.ghostMax, accentMin: s.accentMin, mergeHats: s.mergeHats },
+      grade,
       latencyMs: s.latencyMs,
     });
     runner.current = r;
@@ -116,7 +134,7 @@ export function Practice() {
       runner.current = null;
       endedAt.current = performance.now();
       setSnap(null);
-      if (!demo) finish(summary);
+      if (!demo) finish(summary, context);
     };
     setResult(null);
     setSnap(r.state);
@@ -133,7 +151,7 @@ export function Practice() {
     if (played) recordPracticeTime(seconds);
   };
 
-  const replay = () => void begin(plan.units, false);
+  const replay = () => void begin(plan, false);
   const next = () => {
     if (runner.current) return;
     // Until the lesson on screen has been played, "next" means start it.
@@ -141,9 +159,9 @@ export function Practice() {
     const fresh = makePlan();
     planPlayed.current = false;
     setPlan(fresh);
-    void begin(fresh.units, false);
+    void begin(fresh, false);
   };
-  const listen = () => void begin(plan.units, true);
+  const listen = () => void begin(plan, true);
 
   // The drums are the controls. Keep the latest handlers where the listeners can see them.
   const act = useRef({ replay, next, listen, abort });

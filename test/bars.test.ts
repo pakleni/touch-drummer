@@ -334,3 +334,21 @@ test('tagging a copy of a bar gives the same answer', () => {
   tagBar(bar);
   assert.equal(JSON.stringify(bar), before);
 });
+
+test('each bar says why the planner put it there', () => {
+  const unlocked = ['hat8', 'kick13', 'snare24'];
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 100; seed++) {
+    const plan = planLesson({ unlocked, weights: {}, bars: 16, seed, focus: 'kick13' });
+    const bars = plan.units.flat();
+    assert.equal(plan.picks.length, bars.length);
+    bars.forEach((bar, i) => {
+      const { why, target } = plan.picks[i]!;
+      seen.add(why);
+      assert.ok(unlocked.includes(target!), `bar ${i} of seed ${seed} aims at ${target}`);
+      if (why !== 'repeat') assert.equal(why, bar.source!.startsWith('gen-') ? 'generated' : 'written', bar.source);
+      else assert.equal(bar, bars[i - 1]);
+    });
+  }
+  assert.deepEqual([...seen].sort(), ['generated', 'repeat', 'written']);
+});

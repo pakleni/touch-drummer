@@ -2,6 +2,7 @@ import { barElements, ELEMENTS, fillSkill, handClashes, isPlayable, tagBar } fro
 import { PHRASES } from './library.ts';
 import { BAR, type Bar, type Dynamic, type Instrument, type Note, type Phrase, PPQ, sortNotes } from './music.ts';
 import { makeRng, pick, type Rng } from './rng.ts';
+import type { BarPick } from './scoring.ts';
 
 /** Builds one bar note by note, with helpers for the moves a drummer makes. */
 class Builder {
@@ -352,6 +353,8 @@ export interface Plan {
   units: Phrase[];
   /** The element the lesson leans on most. */
   focus: string;
+  /** Why each bar is there, in the order they are played. */
+  picks: BarPick[];
 }
 
 const BASE = PHRASES.find((p) => p[0]!.source === 'basic-1')!;
@@ -376,6 +379,7 @@ export function planLesson({ unlocked, weights, bars, seed, focus: wanted, settl
   // While crash hits are new, every one comes with the kick.
   const plain = settling && focus === 'crash1';
   const units: Phrase[] = [];
+  const picks: BarPick[] = [];
   // Written fills already used, whose landing bar was swapped for another.
   const usedFills = new Set<Phrase>();
   let left = bars;
@@ -391,8 +395,11 @@ export function planLesson({ unlocked, weights, bars, seed, focus: wanted, settl
     }
     return s;
   };
-  const add = (p: Phrase) => {
+  let lastPick: BarPick | undefined;
+  const add = (p: Phrase, why: BarPick) => {
     units.push(p);
+    for (let i = 0; i < p.length; i++) picks.push(why);
+    lastPick = why;
     left -= p.length;
     since = after(p) ?? since + p.length;
     last = p;
@@ -403,13 +410,14 @@ export function planLesson({ unlocked, weights, bars, seed, focus: wanted, settl
   while (left > 0 && guard++ < bars * 20) {
     // Repeating a bar now and then lets a pattern settle, as in real practice.
     if (last && last.length <= left && rng() < 0.15 && (!strict() || after(last) !== null)) {
-      add(last);
+      add(last, { ...lastPick!, why: 'repeat' });
       continue;
     }
     const candidates = ids.filter((id) => !id.startsWith('fill-') || left >= 2);
     if (!candidates.length) break;
     const target = focus && since >= gap && strict() ? focus : pick(rng, candidates, weight);
     let phrase: Phrase | null = null;
+    let why: BarPick = { target, why: 'written' };
 
     // While the focus settles, bars are built only from mastered skills and the focus. If that finds nothing,
     // all open skills are used, so a lesson never stalls.
@@ -426,6 +434,7 @@ export function planLesson({ unlocked, weights, bars, seed, focus: wanted, settl
           (!strict() || after(p) !== null),
       );
       if (fits.length) phrase = pick(rng, fits, (p) => p.reduce((sum, bar) => sum + [...barElements(bar)].reduce((s, e) => s + weight(e), 0), 0));
+      why = { target, why: phrase ? 'written' : 'generated', ...(calm && allowed === open ? { fallback: true } : {}) };
       if (!phrase) {
         if (target.startsWith('fill-')) phrase = generateFill(rng, allowed, target);
         else {
@@ -442,12 +451,13 @@ export function planLesson({ unlocked, weights, bars, seed, focus: wanted, settl
       if (phrase) break;
     }
     if (!phrase || (strict() && after(phrase) === null)) continue;
-    add(phrase);
+    add(phrase, why);
   }
   // Never hand back an empty lesson, even if every element has been locked by hand.
   while (left > 0) {
     units.push(BASE);
+    for (let i = 0; i < BASE.length; i++) picks.push({ why: 'written', fallback: true });
     left -= BASE.length;
   }
-  return { units, focus: focus ?? [...ids].sort((a, b) => weight(b) - weight(a))[0] ?? 'hat8' };
+  return { units, picks, focus: focus ?? [...ids].sort((a, b) => weight(b) - weight(a))[0] ?? 'hat8' };
 }

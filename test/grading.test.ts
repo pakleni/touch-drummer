@@ -159,7 +159,7 @@ test('a bar is kept as it was played', () => {
       [0, 'kick', ['x'], 20, 90],
       [12, 'snare', ['x'], 0, 60, 'strength'],
       [24, 'kick', ['x'], null, null],
-      [36, 'snare', ['x'], null, null, 'wrong'],
+      [36, 'snare', ['x'], null, null, 'wrong', ['floor', 0, 70]],
     ],
     extras: [[900, 'crash', 50]],
   });
