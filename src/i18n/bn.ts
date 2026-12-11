@@ -245,6 +245,7 @@ export const bn: Dict = {
   'Mastery at {bpm} BPM': '{bpm} BPM-এ আয়ত্ত',
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'টাইমিং মাপা হয় গ্রুভের বাকি অংশের তুলনায়। দক্ষতা আয়ত্ত হয় যখন সেটি যথেষ্ট বারে বেজেছে এবং তিনটিই সীমার মধ্যে আছে।',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'ক্লিকের কত কাছে হলে সঠিক ধরা হবে। এটি আয়ত্তের কাঠিন্যও ঠিক করে: দক্ষতাের গড় এর এক-চতুর্থাংশের মধ্যে এবং স্ট্রোক এর অর্ধেকের মধ্যে থাকতে হবে।',
+  'This is for 100 BPM: slower tempos allow more, and faster ones less, in proportion to the beat.': 'এটি 100 BPM-এর জন্য: ধীর গতিতে বেশি এবং দ্রুত গতিতে কম ছাড় মেলে, বিটের অনুপাতে।',
   'Keyboard keys': 'কিবোর্ডের কী',
   'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'কোনো কিট যুক্ত না থাকলে কিবোর্ড দিয়ে ড্রাম বাজে। কী যোগ করতে “শেখান” চাপুন, তারপর কী-টি চাপুন।',
   'Remove key {key}': '{key} কী সরান',

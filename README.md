@@ -22,12 +22,13 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
 - **A lesson plays straight through.** A bar with a missed note or an extra hit is marked and the lesson
   carries on; replay the lesson to try again. Extra hits show as red crosses. The hi-hat foot is only
   counted in bars that write it, so you can keep time with it.
-- **Accuracy** is the share of strokes within the timing tolerance of the click (±50 ms by default).
+- **Accuracy** is the share of strokes within the timing tolerance of the click (±50 ms at 100 BPM by default).
+  The tolerance follows the length of the beat: ±62 ms at 80 BPM, ±33 ms at 150 BPM, never below ±20 ms or above ±100 ms.
   Ghost notes and accents also have to be at the right strength. It is the lesson's score.
 - **You set the tempo.** Nothing changes it. Everyone starts with closed hi-hat, kick and snare.
 - **Mastery** is measured per skill and per tempo with three numbers:
   - *timing*: how early or late the skill sits against the rest of the groove (so a setup delay cancels
-    out), under a quarter of the tolerance (12.5 ms at ±50);
+    out), under a quarter of the tolerance (12.5 ms at ±50, which is 100 BPM by default);
   - *steadiness*: how much its strokes scatter, under half the tolerance (25 ms);
   - *mistakes*: the share of its beats with a missed stroke or a ghost note or accent at the wrong strength,
     under 10%. Counting beats rather than bars keeps one slip from writing off a whole bar of a busy skill.

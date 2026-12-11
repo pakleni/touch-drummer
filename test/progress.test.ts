@@ -14,6 +14,8 @@ import {
   keepOpened,
   type LessonRecord,
   MIN_BARS,
+  REFERENCE_BPM,
+  toleranceAt,
   joinTakes,
   recordedLessons,
   saveFitting,
@@ -97,11 +99,11 @@ test('rushing, dragging, scattering or making mistakes each keep a skill from ma
     ['uneven', { bias: 0, spread: 30 }],
     ['mistakes', { bias: 0, spread: 5, err: 0.25 }],
   ] as const) {
-    const s = state(master(newProgress(), 80, ['hat8'], play), 80, 'hat8');
+    const s = state(master(newProgress(), REFERENCE_BPM, ['hat8'], play), REFERENCE_BPM, 'hat8');
     assert.equal(s.state, 'unlocked', why);
     assert.ok(s.score! > 1, why);
   }
-  const s = state(master(newProgress(), 80, ['hat8'], { bias: -16, spread: 30, err: 0.25 }), 80, 'hat8');
+  const s = state(master(newProgress(), REFERENCE_BPM, ['hat8'], { bias: -16, spread: 30, err: 0.25 }), REFERENCE_BPM, 'hat8');
   assert.ok(Math.abs(s.bias! + 16) < 1e-9 && Math.abs(s.spread! - 30) < 1e-9 && Math.abs(s.errorRate! - 0.25) < 1e-9, JSON.stringify(s));
 });
 
@@ -337,4 +339,20 @@ test('recordings can be taken out of the lessons and put back', () => {
   assert.ok(progress.history.every((h) => !('take' in h)));
   assert.deepEqual(joinTakes(progress, takes), p);
   assert.equal(splitTakes(progress).progress, progress, 'nothing to take out leaves it alone');
+});
+
+test('the timing limits follow the length of the beat, within the range of the setting', () => {
+  assert.equal(toleranceAt(50, REFERENCE_BPM), 50, 'the setting is for the reference tempo');
+  assert.equal(toleranceAt(50, 80), 62.5, 'slower allows more');
+  assert.ok(Math.abs(toleranceAt(50, 160) - 31.25) < 1e-9, 'faster allows less');
+  assert.equal(toleranceAt(50, 30), 100, 'but never more than the setting can be');
+  assert.equal(toleranceAt(30, 240), 20, 'or less');
+  // Strokes scattering ±28 ms: too loose at the reference tempo, fine at 80, too loose again at 160 for the same tolerance.
+  const wobbly = { bias: 0, spread: 28, err: 0 };
+  assert.equal(state(master(newProgress(), REFERENCE_BPM, ['hat8'], wobbly), REFERENCE_BPM, 'hat8').state, 'unlocked');
+  assert.equal(state(master(newProgress(), 80, ['hat8'], wobbly), 80, 'hat8').state, 'mastered');
+  assert.equal(state(master(newProgress(), 160, ['hat8'], wobbly), 160, 'hat8').state, 'unlocked');
+  // Each tempo is judged on its own: the same playing is mastered where the limit is wider.
+  const p = master(master(newProgress(), 80, ['hat8'], wobbly), 160, ['hat8'], wobbly);
+  assert.deepEqual([state(p, 80, 'hat8').state, state(p, 160, 'hat8').state], ['mastered', 'unlocked']);
 });

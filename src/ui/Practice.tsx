@@ -3,7 +3,7 @@ import { audio } from '../audio/engine.ts';
 import { Runner, type RunnerState } from '../audio/runner.ts';
 import { planLesson } from '../core/generator.ts';
 import { INSTRUMENT_NAMES } from '../core/music.ts';
-import { applyLesson, elementStates, elementWeights, focusOf, keepOpened, type LessonRecord, MAX_BPM, MIN_BARS, openElements, streak } from '../core/progress.ts';
+import { applyLesson, elementStates, elementWeights, focusOf, keepOpened, type LessonRecord, MAX_BPM, MIN_BARS, openElements, streak, toleranceAt } from '../core/progress.ts';
 import { randomSeed } from '../core/rng.ts';
 import { rich, t, tx } from '../i18n/index.ts';
 import { hits as padHits, keyboardActive, keyFor, kitsInUse } from '../input/input.ts';
@@ -121,7 +121,7 @@ export function Practice() {
     (document.activeElement as HTMLElement | null)?.blur();
     const s = store.get().settings;
     audio.setVolumes(s.clickVolume, s.drumVolume);
-    const grade = { toleranceMs: s.toleranceMs, ghostMax: s.ghostMax, accentMin: s.accentMin, mergeHats: s.mergeHats };
+    const grade = { toleranceMs: toleranceAt(s.toleranceMs, store.get().progress.tempo), ghostMax: s.ghostMax, accentMin: s.accentMin, mergeHats: s.mergeHats };
     const context: LessonContext = {
       ...lesson.planned,
       replay: replayed,

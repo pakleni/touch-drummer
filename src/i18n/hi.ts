@@ -245,6 +245,7 @@ export const hi: Dict = {
   'Mastery at {bpm} BPM': '{bpm} BPM पर महारत',
   'Timing is measured against the rest of the groove. A skill is mastered once it has been in enough bars and all three are within their limits.': 'टाइमिंग ग्रूव के बाकी हिस्से के मुकाबले मापी जाती है। कौशल में महारत तब होती है जब वह काफ़ी बार में बजी हो और तीनों अपनी सीमा में हों।',
   'How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.': 'क्लिक के कितने पास होने पर सटीक माना जाए। इससे महारत की कठिनाई भी तय होती है: कौशल का औसत इसके चौथाई के भीतर और स्ट्रोक इसके आधे के भीतर रहने चाहिए।',
+  'This is for 100 BPM: slower tempos allow more, and faster ones less, in proportion to the beat.': 'यह 100 BPM के लिए है: धीमी गति पर अधिक छूट और तेज़ गति पर कम मिलती है, बीट के अनुपात में।',
   'Keyboard keys': 'कीबोर्ड की कुंजियाँ',
   'The keyboard plays the drums when no kit is connected. To add a key, press Learn and then the key.': 'किट न जुड़ी हो तो कीबोर्ड से ड्रम बजते हैं। कुंजी जोड़ने के लिए “सीखें” दबाएँ, फिर वह कुंजी दबाएँ।',
   'Remove key {key}': 'कुंजी {key} हटाएँ',

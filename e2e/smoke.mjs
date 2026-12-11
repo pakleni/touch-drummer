@@ -195,7 +195,7 @@ try {
   assert.equal(afterOne.progress.tempo, 150, 'the tempo is only ever set by the player');
   const [record] = afterOne.progress.history;
   assert.deepEqual([record.replay, record.input, record.open], [false, 'kit', ['hat8', 'kick13', 'snare24']]);
-  assert.ok(record.focus && record.version && record.grading.toleranceMs === 50, JSON.stringify(record.grading));
+  assert.ok(record.focus && record.version && Math.abs(record.grading.toleranceMs - 100 / 3) < 0.01, JSON.stringify(record.grading));
   assert.equal(record.take, undefined, 'the recordings are kept apart from the save');
   const [[at, take], ...others] = await recordings(page);
   assert.deepEqual([at, take.length, others.length], [record.at, 8, 0]);

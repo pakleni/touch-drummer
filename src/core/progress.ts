@@ -103,6 +103,19 @@ export const newProgress = (): Progress => ({
 
 export type ElementState = 'locked' | 'unlocked' | 'mastered';
 
+/** The tempo the timing tolerance setting is for. */
+export const REFERENCE_BPM = 100;
+export const MIN_TOLERANCE_MS = 20;
+export const MAX_TOLERANCE_MS = 100;
+
+/**
+ * The timing tolerance at a tempo, from the setting, which is for REFERENCE_BPM. Timing is judged against the
+ * time between beats, so slower tempos allow proportionally more milliseconds and faster ones fewer,
+ * within the range the setting itself can take.
+ */
+export const toleranceAt = (toleranceMs: number, bpm: number): number =>
+  Math.min(MAX_TOLERANCE_MS, Math.max(MIN_TOLERANCE_MS, (toleranceMs * REFERENCE_BPM) / bpm));
+
 /** What a skill is measured against: a share of the timing tolerance. */
 export const limits = (toleranceMs: number) => ({ bias: toleranceMs / 4, spread: toleranceMs / 2, error: ERROR_LIMIT });
 
@@ -137,8 +150,9 @@ export function rawScore(m: Measures, toleranceMs: number): number | null {
 /** How far a skill is from mastery (see rawScore), or null while there are too few bars to judge. */
 export const scoreOf = (m: Measures, toleranceMs: number): number | null => (m.bars < MIN_BARS ? null : rawScore(m, toleranceMs));
 
-function judge(stat: SkillStat | undefined, toleranceMs: number): boolean {
-  const score = scoreOf(measures(stat), toleranceMs);
+/** Whether a skill is judged mastered at the tempo it was played at, with the tolerance setting. */
+function judge(stat: SkillStat | undefined, toleranceMs: number, bpm: number): boolean {
+  const score = scoreOf(measures(stat), toleranceAt(toleranceMs, bpm));
   return score !== null && score < (stat!.mastered ? HYSTERESIS : 1);
 }
 
@@ -148,7 +162,7 @@ function carrySource(p: Progress, id: string, bpm: number, toleranceMs: number):
     .map(Number)
     .filter((t) => t < bpm && t * CARRY_RATIO >= bpm)
     .sort((a, b) => b - a);
-  return tempos.find((t) => judge(p.elements[id]![t], toleranceMs)) ?? null;
+  return tempos.find((t) => judge(p.elements[id]![t], toleranceMs, t)) ?? null;
 }
 
 /** A skill's stat at a tempo. Unplayed there, it starts from a nearby slower tempo where it was mastered, at half weight. */
@@ -162,7 +176,7 @@ export function statAt(p: Progress, id: string, bpm: number, toleranceMs: number
   return { off: s.off * k, sq: s.sq * k, tw: s.tw * k, err: s.err * k, ew: s.ew * k, bars: MIN_BARS * k, mastered: false };
 }
 
-export const isMastered = (p: Progress, id: string, bpm: number, toleranceMs: number): boolean => judge(p.elements[id]?.[bpm], toleranceMs);
+export const isMastered = (p: Progress, id: string, bpm: number, toleranceMs: number): boolean => judge(p.elements[id]?.[bpm], toleranceMs, bpm);
 
 /** The slowest tempo at or above `bpm` where the element is mastered: mastering it faster counts slower too. */
 export function masteredAt(p: Progress, id: string, bpm: number, toleranceMs: number): number | null {
@@ -207,8 +221,8 @@ export function elementStates(p: Progress, bpm: number, toleranceMs: number): El
       // Once an element opens on its own merit the override has been earned.
       manual: override === 'locked' || (override === 'unlocked' && !natural),
       masteredAt: at,
-      score: scoreOf(m, toleranceMs),
-      raw: rawScore(m, toleranceMs),
+      score: scoreOf(m, toleranceAt(toleranceMs, bpm)),
+      raw: rawScore(m, toleranceAt(toleranceMs, bpm)),
       ...m,
     };
   });
@@ -269,7 +283,7 @@ export interface LessonTiming {
 }
 
 /** Blend one lesson into a skill. Its timing is measured against the lesson's other strokes. */
-export function updateStat(old: SkillStat | undefined, t: Tally, lesson: LessonTiming, toleranceMs: number): SkillStat {
+export function updateStat(old: SkillStat | undefined, t: Tally, lesson: LessonTiming, toleranceMs: number, bpm: number): SkillStat {
   const s: SkillStat = old ? { ...old } : { off: 0, sq: 0, tw: 0, err: 0, ew: 0, bars: 0, mastered: false };
   if (!t.bars) return s;
   const step = ALPHA * Math.min(1, t.bars / FULL_STEP_BARS);
@@ -285,7 +299,7 @@ export function updateStat(old: SkillStat | undefined, t: Tally, lesson: LessonT
   s.err = step * (t.errBeats / t.beats) + (1 - step) * s.err;
   s.ew = step + (1 - step) * s.ew;
   s.bars += t.bars;
-  s.mastered = judge(s, toleranceMs);
+  s.mastered = judge(s, toleranceMs, bpm);
   return s;
 }
 
@@ -293,7 +307,7 @@ export function applyLesson(p: Progress, bpm: number, tallies: Record<string, Ta
   const elements = { ...p.elements };
   for (const [id, t] of Object.entries(tallies)) {
     const byTempo = { ...(elements[id] ?? {}) };
-    byTempo[bpm] = updateStat(statAt(p, id, bpm, toleranceMs), t, lesson, toleranceMs);
+    byTempo[bpm] = updateStat(statAt(p, id, bpm, toleranceMs), t, lesson, toleranceMs, bpm);
     elements[id] = byTempo;
   }
   return { ...p, elements, history: [...p.history, record].slice(-HISTORY_LIMIT), lessons: p.lessons + 1 };

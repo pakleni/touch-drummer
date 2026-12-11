@@ -1,5 +1,5 @@
 import { ELEMENTS, elementById } from '../core/elements.ts';
-import { bestStreak, type ElementInfo, elementStates, limits, MIN_BARS, secondsToday, streak, toggleOverride } from '../core/progress.ts';
+import { bestStreak, type ElementInfo, elementStates, limits, MIN_BARS, secondsToday, streak, toggleOverride, toleranceAt } from '../core/progress.ts';
 import { t, tn, tx } from '../i18n/index.ts';
 import { store, useStore } from '../store.ts';
 import { BpmStepper, describeOffset, percent } from './common.tsx';
@@ -26,8 +26,8 @@ const ms = (v: number) => Math.round(Math.abs(v));
 export const describeBias = (bias: number | null) => (bias === null ? '–' : describeOffset(bias));
 
 /** What still stands between an open skill and mastery, most pressing first. */
-export function reasons(s: ElementInfo, toleranceMs: number): string[] {
-  const l = limits(toleranceMs);
+export function reasons(s: ElementInfo, toleranceMs: number, bpm: number): string[] {
+  const l = limits(toleranceAt(toleranceMs, bpm));
   const out: string[] = [];
   if (s.bias !== null && Math.abs(s.bias) >= l.bias)
     out.push(t(s.bias > 0 ? 'Drags {n} ms behind the rest of the groove' : 'Rushes {n} ms ahead of the rest of the groove', { n: ms(s.bias) }));
@@ -46,7 +46,7 @@ function SkillTile({ info, current, end }: { info: ElementInfo; current: boolean
   const action =
     override === 'locked' ? 'Unlock' : override === 'unlocked' && info.manual ? 'Lock again' : info.state === 'locked' ? 'Unlock now' : null;
   const name = tx(e.name);
-  const todo = info.state === 'mastered' ? [] : reasons(info, settings.toleranceMs);
+  const todo = info.state === 'mastered' ? [] : reasons(info, settings.toleranceMs, progress.tempo);
   const trend = progress.history
     .flatMap((h) => {
       const x = h.elements[info.id];
@@ -176,7 +176,7 @@ export function Metrics({ focus, running }: { focus: string; running: boolean })
                 ? t('not played at {bpm} BPM yet', { bpm: progress.tempo })
                 : focused.state === 'mastered'
                   ? t('Mastered at {bpm} BPM.', { bpm: focused.masteredAt! })
-                  : (reasons(focused, settings.toleranceMs)[0] ?? '')}
+                  : (reasons(focused, settings.toleranceMs, progress.tempo)[0] ?? '')}
             </span>
           </dd>
         </>

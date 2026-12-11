@@ -71,7 +71,7 @@ function Lessons() {
           </select>
         </Field>
       </div>
-      <Slider label={t('Timing tolerance')} setting="toleranceMs" min={20} max={100} format={(v) => `±${v} ms`} help={t('How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.')} />
+      <Slider label={t('Timing tolerance')} setting="toleranceMs" min={20} max={100} format={(v) => `±${v} ms`} help={`${t('How close to the click counts as accurate. It also sets how hard mastery is: a skill must keep within a quarter of it on average, and its strokes within half of it.')} ${t('This is for 100 BPM: slower tempos allow more, and faster ones less, in proportion to the beat.')}`} />
     </section>
   );
 }
