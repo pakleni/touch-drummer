@@ -61,6 +61,8 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
 - **Saved strokes:** each of those lessons also keeps every stroke as played (how early or late, how hard, and
   any extra hits), so the way skills are judged can be tuned on real playing. With them go why each bar was
   chosen, what the lesson was built around, whether it was a replay, the grading settings and the build.
+  They are kept in the browser's IndexedDB, apart from the rest of the save, and an export carries them inside
+  their lessons.
 
 The 23 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
 crash hits · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16th runs · high tom · mid tom · floor

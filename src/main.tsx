@@ -25,4 +25,5 @@ for (const type of ['pointerdown', 'keydown'] as const) {
   window.addEventListener(type, () => void audio.resume(), { once: true, capture: true });
 }
 void connectMidi();
-render(<App />, document.getElementById('app')!);
+// The stroke recordings are opened first, so that the first lesson knows where to put its own.
+void store.ready().finally(() => render(<App />, document.getElementById('app')!));

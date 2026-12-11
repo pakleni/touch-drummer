@@ -299,6 +299,21 @@ export function applyLesson(p: Progress, bpm: number, tallies: Record<string, Ta
   return { ...p, elements, history: [...p.history, record].slice(-HISTORY_LIMIT), lessons: p.lessons + 1 };
 }
 
+/** The recordings taken out of the lessons, by when each lesson was played, and the progress without them. */
+export function splitTakes(p: Progress): { progress: Progress; takes: Map<number, BarTake[]> } {
+  const takes = new Map<number, BarTake[]>();
+  const history = p.history.map(({ take, ...rest }) => {
+    if (take) takes.set(rest.at, take);
+    return rest;
+  });
+  return { progress: takes.size ? { ...p, history } : p, takes };
+}
+
+/** Put recordings back into the lessons they belong to, as they are in an export. */
+export function joinTakes(p: Progress, takes: Map<number, BarTake[]>): Progress {
+  return { ...p, history: p.history.map((h) => (takes.has(h.at) ? { ...h, take: takes.get(h.at) } : h)) };
+}
+
 /** Lessons whose strokes are still kept. */
 export const recordedLessons = (p: Progress): number => p.history.filter((h) => h.take).length;
 

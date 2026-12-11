@@ -7,6 +7,7 @@ import { applyLesson, elementStates, elementWeights, focusOf, keepOpened, type L
 import { randomSeed } from '../core/rng.ts';
 import { rich, t, tx } from '../i18n/index.ts';
 import { hits as padHits, keyboardActive, keyFor, kitsInUse } from '../input/input.ts';
+import { takes } from '../takes.ts';
 import { recordPracticeTime, store, useStore } from '../store.ts';
 import { Calibration } from './Calibration.tsx';
 import { Metrics } from './Metrics.tsx';
@@ -75,6 +76,7 @@ export function Practice() {
     const tol = store.get().settings.toleranceMs;
     const before = elementStates(store.get().progress, bpm, tol);
     if (summary.hits > 0) {
+      const kept = takes.available();
       const record: LessonRecord = {
         at: Date.now(),
         bpm,
@@ -83,12 +85,17 @@ export function Practice() {
         accuracy: summary.accuracy,
         seconds: summary.seconds,
         elements: Object.fromEntries(Object.entries(summary.tallies).map(([id, t]) => [id, { n: t.n, ok: t.ok, bars: t.bars, err: t.errBars, beats: t.beats, errBeats: t.errBeats }])),
-        take: summary.take,
+        // Kept in their own place when there is one; otherwise with the rest.
+        ...(kept ? {} : { take: summary.take }),
         ...context,
       };
       const timing = { offSum: summary.offSum, offCount: summary.offCount };
       store.progress((p) => keepOpened(applyLesson(keepOpened(p, bpm, tol), bpm, summary.tallies, timing, record, tol), bpm, tol));
       recordPracticeTime(summary.seconds);
+      if (kept) {
+        const lessons = () => new Set(store.get().progress.history.map((h) => h.at));
+        void takes.put(new Map([[record.at, summary.take]])).then(() => takes.keepOnly(lessons()));
+      }
     }
     const after = elementStates(store.get().progress, bpm, tol);
     const was = new Map(before.map((s) => [s.id, s.state]));

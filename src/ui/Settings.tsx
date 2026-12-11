@@ -3,8 +3,9 @@ import { audio } from '../audio/engine.ts';
 import { defaultKeyMap, isBindable } from '../core/keymap.ts';
 import { defaultNoteMap } from '../core/midimap.ts';
 import { INSTRUMENT_NAMES, INSTRUMENTS, type Instrument } from '../core/music.ts';
-import { newProgress } from '../core/progress.ts';
+import { joinTakes, newProgress, splitTakes } from '../core/progress.ts';
 import { connectMidi, hits, isFirefox, keyName, type PadHit } from '../input/input.ts';
+import { takes } from '../takes.ts';
 import { reviveState, type Settings as Values, store, useStore } from '../store.ts';
 import { rich, t, tn, tx } from '../i18n/index.ts';
 import { Calibration } from './Calibration.tsx';
@@ -304,8 +305,11 @@ function Advanced() {
 
 function Data() {
   const [message, setMessage] = useState('');
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(store.get())], { type: 'application/json' }));
+  const download = async () => {
+    // The recordings are kept apart; they go back into their lessons for the file.
+    const state = store.get();
+    const whole = { ...state, progress: joinTakes(state.progress, await takes.all()) };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(whole)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = `touch-drummer-${new Date().toISOString().slice(0, 10)}.json`;
@@ -331,7 +335,13 @@ function Data() {
               try {
                 const next = reviveState(JSON.parse(await file.text()));
                 if (confirm(t('Replace your current progress and settings with this file?'))) {
-                  store.set(next);
+                  // The file has its recordings inside the lessons; they are kept apart again here.
+                  const { progress, takes: found } = splitTakes(next.progress);
+                  if (takes.available()) {
+                    await takes.clear();
+                    await takes.put(found);
+                    store.set({ ...next, progress });
+                  } else store.set(next);
                   setMessage(t('Imported.'));
                 }
               } catch (error) {
@@ -346,6 +356,7 @@ function Data() {
           class="danger"
           onClick={() => {
             if (confirm(t('Erase all progress? Your settings and kit setup are kept.'))) {
+              void takes.clear();
               store.set({ progress: newProgress() });
               setMessage(t('Progress erased.'));
             }

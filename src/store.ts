@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
+import { takes } from './takes.ts';
 import { cleanSettings } from './core/settings.ts';
 import { defaultKeyMap, type KeyMap } from './core/keymap.ts';
 import { defaultNoteMap, type NoteMap } from './core/midimap.ts';
 import type { Instrument } from './core/music.ts';
-import { addPlayTime, newProgress, type Progress, recordedLessons, reviveProgress, saveFitting } from './core/progress.ts';
+import { addPlayTime, newProgress, type Progress, recordedLessons, reviveProgress, saveFitting, splitTakes } from './core/progress.ts';
 
 export interface Settings {
   midiInput: string;
@@ -154,7 +155,23 @@ function persist() {
 globalThis.addEventListener?.('pagehide', () => pending && persist());
 globalThis.document?.addEventListener('visibilitychange', () => document.hidden && pending && persist());
 
+/**
+ * Open the place the stroke recordings are kept, and move any that are still in the save into it
+ * (older saves kept them there). Done before the first screen is drawn.
+ */
+async function ready(): Promise<void> {
+  await takes.open();
+  if (!takes.available()) return;
+  const { progress, takes: found } = splitTakes(state.progress);
+  if (found.size && (await takes.put(found))) {
+    state = { ...state, progress };
+    persist();
+    for (const fn of [...listeners]) fn();
+  }
+}
+
 export const store = {
+  ready,
   get: () => state,
   /** True while the latest changes are only in this tab, because the browser wouldn't store them. */
   unsaved: () => unsaved,

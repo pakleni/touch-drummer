@@ -14,8 +14,10 @@ import {
   keepOpened,
   type LessonRecord,
   MIN_BARS,
+  joinTakes,
   recordedLessons,
   saveFitting,
+  splitTakes,
   newProgress,
   openElements,
   type Progress,
@@ -325,4 +327,14 @@ test('a save that does not fit gives up the oldest stroke recordings, and says w
   assert.deepEqual(saveFitting(p, room(5))!.history.filter((h) => h.take).map((h) => h.at), [4, 5, 6, 7]);
   assert.equal(saveFitting(p, room(0))!.history.length, 8, 'the lessons themselves are kept');
   assert.equal(saveFitting(p, () => { throw new Error('blocked'); }), null);
+});
+
+test('recordings can be taken out of the lessons and put back', () => {
+  const take = [{ strokes: [] }];
+  const p = { ...newProgress(), history: [{ ...record(80), at: 10, take }, { ...record(80), at: 20 }, { ...record(80), at: 30, take }] };
+  const { progress, takes } = splitTakes(p);
+  assert.deepEqual([...takes.keys()], [10, 30]);
+  assert.ok(progress.history.every((h) => !('take' in h)));
+  assert.deepEqual(joinTakes(progress, takes), p);
+  assert.equal(splitTakes(progress).progress, progress, 'nothing to take out leaves it alone');
 });

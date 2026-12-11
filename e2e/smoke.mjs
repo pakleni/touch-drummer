@@ -1,7 +1,7 @@
 // Drives the built app in Chrome with a simulated MIDI kit.
 // Needs Google Chrome installed. Run `npm run build` first.
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
@@ -43,6 +43,24 @@ const persist = async (page) => {
 const saved = async (page) => {
   await page.waitForTimeout(400);
   return page.evaluate(() => JSON.parse(localStorage.getItem('touch-drummer')));
+};
+
+/** The stroke recordings, as [lesson time, recording] pairs. */
+const recordings = async (page) => {
+  await page.waitForTimeout(400);
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('touch-drummer-recordings');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('takes');
+          const keys = tx.objectStore('takes').getAllKeys();
+          const values = tx.objectStore('takes').getAll();
+          tx.oncomplete = () => resolve(keys.result.map((key, i) => [key, values.result[i]]));
+        };
+      }),
+  );
 };
 
 async function newPage(options = {}, init = fakeKit) {
@@ -176,34 +194,38 @@ try {
   assert.equal(afterOne.progress.history.length, 1);
   assert.equal(afterOne.progress.tempo, 150, 'the tempo is only ever set by the player');
   const [record] = afterOne.progress.history;
-  assert.deepEqual([record.take.length, record.replay, record.input, record.open], [8, false, 'kit', ['hat8', 'kick13', 'snare24']]);
+  assert.deepEqual([record.replay, record.input, record.open], [false, 'kit', ['hat8', 'kick13', 'snare24']]);
   assert.ok(record.focus && record.version && record.grading.toleranceMs === 50, JSON.stringify(record.grading));
-  assert.ok(record.take.every((bar) => bar.source && bar.why && bar.target && bar.strokes.every((s) => s[3] !== null)), 'every stroke was recorded as played');
+  assert.equal(record.take, undefined, 'the recordings are kept apart from the save');
+  const [[at, take], ...others] = await recordings(page);
+  assert.deepEqual([at, take.length, others.length], [record.at, 8, 0]);
+  assert.ok(take.every((bar) => bar.source && bar.why && bar.target && bar.strokes.every((s) => s[3] !== null)), 'every stroke was recorded as played');
   step(`lesson 1 played from a kick hit: 8 bars, ${one.accuracy}% accurate`);
-  // When the browser has no room for the recordings they are given up, and the player is told.
-  assert.ok((await saved(page)).progress.history[0].take, 'recordings are kept at first');
-  await page.evaluate(() => {
-    const original = Storage.prototype.setItem;
-    window.__restoreStorage = () => (Storage.prototype.setItem = original);
-    Storage.prototype.setItem = function (key, value) {
-      if (String(value).includes('"strokes"')) throw new DOMException('full', 'QuotaExceededError');
-      return original.call(this, key, value);
-    };
-  });
+
+  // The recordings go into an export, and come back from an import.
   await page.goto(url + '#settings');
-  await page.evaluate(() => {
-    const slider = document.querySelector('input[type=range]');
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    set.call(slider, slider.value);
-    slider.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await page.getByRole('alert').filter({ hasText: 'ran out of space' }).waitFor();
-  const trimmed = await saved(page);
-  assert.equal(trimmed.progress.history[0].take, undefined, 'the recordings were given up');
-  assert.equal(trimmed.progress.history.length, 1, 'but not the lesson');
-  await page.evaluate(() => window.__restoreStorage());
-  // The app logs the refused save, as it should; that is not an error in this run.
-  errors.splice(0, errors.length, ...errors.filter((e) => !e.startsWith('Could not save progress.')));
+  await page.getByText('Your data').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export' }).click()]);
+  const file = await download.path();
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).progress.history[0].take.length, 8, 'the export has the recordings in their lessons');
+  await page.getByRole('button', { name: 'Reset progress' }).click();
+  assert.deepEqual(await recordings(page), [], 'resetting clears them');
+  await page.locator('input[type=file]').setInputFiles(file);
+  assert.deepEqual((await recordings(page)).map(([key, value]) => [key, value.length]), [[record.at, 8]], 'importing brings them back');
+  assert.equal((await saved(page)).progress.history[0].take, undefined);
+  step('recordings are kept apart from the save, exported with it and restored by an import');
+
+  // A save from before they were kept apart is moved over.
+  const moved = await newPage();
+  await moved.goto(url);
+  await moved.evaluate(() =>
+    localStorage.setItem('touch-drummer', JSON.stringify({ version: 3, progress: { history: [{ at: 5, bpm: 80, bars: 8, failed: 0, accuracy: 1, seconds: 30, elements: {}, take: [{ strokes: [] }] }] } })),
+  );
+  await moved.reload();
+  await moved.getByTestId('device').waitFor();
+  assert.equal((await saved(moved)).progress.history[0].take, undefined, 'taken out of the save');
+  assert.deepEqual((await recordings(moved)).map(([key]) => key), [5], 'and put with the other recordings');
+  step('an older save has its recordings moved out of the way');
   await page.goto(url + '#practice');
   await page.getByTestId('staff').locator('svg').first().waitFor();
 
@@ -476,6 +498,40 @@ try {
   await dark.waitForTimeout(500);
   await dark.screenshot({ path: SHOTS + '11-dark.png', fullPage: true });
   step('dark theme renders');
+
+  // ---- Without IndexedDB the recordings stay in the save, and giving them up is announced --
+  const fb = await newPage();
+  await fb.context().addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true }));
+  await fb.goto(url);
+  await fb.getByRole('button', { name: 'Skip for now' }).click();
+  await fb.getByTestId('staff').locator('svg').first().waitFor();
+  await setTempo(fb, 150);
+  await play(fb, { start: () => hitPad(fb, 'kick'), bpm: 150 });
+  // When the browser has no room for the recordings they are given up, and the player is told.
+  assert.ok((await saved(fb)).progress.history[0].take, 'without IndexedDB the recordings stay with the save');
+  await fb.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    window.__restoreStorage = () => (Storage.prototype.setItem = original);
+    Storage.prototype.setItem = function (key, value) {
+      if (String(value).includes('"strokes"')) throw new DOMException('full', 'QuotaExceededError');
+      return original.call(this, key, value);
+    };
+  });
+  await fb.goto(url + '#settings');
+  await fb.evaluate(() => {
+    const slider = document.querySelector('input[type=range]');
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    set.call(slider, slider.value);
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await fb.getByRole('alert').filter({ hasText: 'ran out of space' }).waitFor();
+  const trimmed = await saved(fb);
+  assert.equal(trimmed.progress.history[0].take, undefined, 'the recordings were given up');
+  assert.equal(trimmed.progress.history.length, 1, 'but not the lesson');
+  await fb.evaluate(() => window.__restoreStorage());
+  // The app logs the refused save, as it should; that is not an error in this run.
+  errors.splice(0, errors.length, ...errors.filter((e) => !e.startsWith('Could not save progress.')));
+  step('without IndexedDB the recordings stay in the save, and running out of space is announced');
 
   assert.deepEqual(errors, [], 'browser console was not clean');
   step('no console errors');
