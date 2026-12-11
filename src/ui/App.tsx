@@ -100,6 +100,7 @@ export function App() {
   return (
     <div class="shell">
       <main>
+        {store.unsaved() && <p class="notice" role="alert">{t('Your browser could not save your progress. Export a copy from Settings so you do not lose it.')}</p>}
         {page === 'practice' && <Practice />}
         {page === 'stats' && <Stats />}
         {page === 'settings' && <Settings />}

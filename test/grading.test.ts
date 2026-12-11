@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { calibrate } from '../src/core/calibration.ts';
 import { LessonFlow } from '../src/core/flow.ts';
+import { tagBar } from '../src/core/elements.ts';
 import { parseNoteOn } from '../src/core/midimap.ts';
 import { type Bar, barMs, type Instrument, type Note, tickToMs } from '../src/core/music.ts';
 import { align, DEFAULT_GRADE, gradeBar, type Hit, takeBar, tally } from '../src/core/scoring.ts';
@@ -152,7 +153,8 @@ test('mistakes are counted by beat, so one slip in a busy bar is a quarter of it
 test('a bar is kept as it was played', () => {
   const b = bar(note(0, 'kick'), note(12, 'snare', 'accent'), note(24, 'kick'), note(36, 'snare'));
   const g = gradeBar(b, [hit(20, 'kick', 90), hit(600, 'snare', 60), hit(1800, 'floor', 70), hit(900, 'crash', 50)], BPM);
-  assert.deepEqual(takeBar(g), {
+  assert.deepEqual(takeBar({ ...b, source: 'basic-1' }, g), {
+    source: 'basic-1',
     strokes: [
       [0, 'kick', ['x'], 20, 90],
       [12, 'snare', ['x'], 0, 60, 'strength'],
@@ -161,6 +163,15 @@ test('a bar is kept as it was played', () => {
     ],
     extras: [[900, 'crash', 50]],
   });
+});
+
+test('a recording says which strokes were written as ghost notes and accents, however they were played', () => {
+  const b = bar(note(12, 'snare', 'accent'), note(18, 'snare', 'ghost'), note(24, 'snare'));
+  tagBar(b);
+  const played = gradeBar(b, [hit(600, 'snare', 120), hit(900, 'snare', 30), hit(1200, 'snare', 80)], BPM);
+  const [accent, ghost, plain] = takeBar(b, played).strokes;
+  assert.deepEqual([accent![2].includes('accent'), ghost![2].includes('ghost'), plain![2].some((e) => e === 'ghost' || e === 'accent')], [true, true, false]);
+  assert.equal(accent!.length, 5, 'nothing was wrong with it');
 });
 
 const unit = (n: number): Bar[] => Array.from({ length: n }, () => bar(note(0, 'kick')));

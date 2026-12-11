@@ -14,6 +14,7 @@ import {
   keepOpened,
   type LessonRecord,
   MIN_BARS,
+  saveFitting,
   newProgress,
   openElements,
   type Progress,
@@ -309,4 +310,16 @@ test('skills that were merged keep the measures of both', () => {
   assert.deepEqual(p.elements, { grace: { '80': stat(1), '90': stat(3) } }, 'flams count where both were played');
   assert.deepEqual(p.opened, { grace: 90 });
   assert.deepEqual(p.history[0]!.elements, { grace: { n: 5, ok: 4, bars: 0, err: 0 } });
+});
+
+test('a save that does not fit gives up the oldest stroke recordings, and says when even that fails', () => {
+  const history = Array.from({ length: 8 }, (_, i) => ({ ...record(80), at: i, take: [{ strokes: [] }] }));
+  const p = { ...newProgress(), history };
+  const room = (takes: number) => (x: ReturnType<typeof newProgress>) => {
+    if (x.history.filter((h) => h.take).length > takes) throw new Error('full');
+  };
+  assert.equal(saveFitting(p, room(8)), p, 'all of it fits');
+  assert.deepEqual(saveFitting(p, room(5))!.history.filter((h) => h.take).map((h) => h.at), [4, 5, 6, 7]);
+  assert.equal(saveFitting(p, room(0))!.history.length, 8, 'the lessons themselves are kept');
+  assert.equal(saveFitting(p, () => { throw new Error('blocked'); }), null);
 });

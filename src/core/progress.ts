@@ -279,6 +279,25 @@ export function applyLesson(p: Progress, bpm: number, tallies: Record<string, Ta
   return { ...p, elements, history: [...p.history, record].slice(-HISTORY_LIMIT), lessons: p.lessons + 1 };
 }
 
+/**
+ * Save with `write`, which throws when it can't. If the whole of it won't go, the stroke recordings are
+ * given up, oldest lessons first, as they are by far the biggest part. Returns what was saved, or null.
+ */
+export function saveFitting(p: Progress, write: (p: Progress) => void): Progress | null {
+  const recorded = p.history.filter((h) => h.take).length;
+  for (let keep = recorded; ; keep = Math.floor(keep / 2)) {
+    let drop = recorded - keep;
+    const fitted = drop ? { ...p, history: p.history.map((h) => (h.take && drop-- > 0 ? { ...h, take: undefined } : h)) } : p;
+    try {
+      write(fitted);
+      return fitted;
+    } catch (error) {
+      console.warn('Could not save progress.', error);
+      if (!keep) return null;
+    }
+  }
+}
+
 /** Lessons in a row, up to the latest, without a bar with a mistake. */
 export function streak(p: Progress): number {
   let n = 0;

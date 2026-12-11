@@ -249,6 +249,7 @@ export const en = {
   'Mistakes in {p} of its beats, aim for under {m}': 'Mistakes in {p} of its beats, aim for under {m}',
   '{n} more bars to judge it': '{n} more bars to judge it',
   '{n} more bars to judge it|one': '{n} more bar to judge it',
+  'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'Your browser could not save your progress. Export a copy from Settings so you do not lose it.',
   'Beats without mistakes, last {n} lessons': 'Beats without mistakes, last {n} lessons',
   'Beats without mistakes, last {n} lessons|one': 'Beats without mistakes, last lesson',
   '{name}: beats without mistakes by lesson': '{name}: beats without mistakes by lesson',

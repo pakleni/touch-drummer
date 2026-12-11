@@ -237,25 +237,30 @@ export function tally(results: Result[], into: Record<string, Tally> = {}): Reco
 
 /**
  * One written stroke as it was played: tick, pad, skills, how late in ms (null if not hit) and velocity.
+ * A stroke written as a ghost note or accent has 'ghost' or 'accent' among its skills.
  * The last entry marks a grace note, a miss that hit another pad, or a ghost or accent at the wrong strength.
  */
 export type StrokeTake = [number, Instrument, string[], number | null, number | null, ('grace' | 'wrong' | 'strength')?];
 
 /** A bar as it was played, kept so that other ways of judging can be tried on real playing later. */
 export interface BarTake {
+  /** The bar it was: a written bar's id, or 'gen-…' for a generated one. */
+  source?: string;
   strokes: StrokeTake[];
   /** Hits no stroke asked for: ms from the start of the bar, pad and velocity. */
   extras?: [number, Instrument, number][];
 }
 
-export function takeBar({ results, extras }: Pick<BarGrade, 'results' | 'extras'>): BarTake {
+export function takeBar({ source }: Bar, { results, extras }: Pick<BarGrade, 'results' | 'extras'>): BarTake {
   const strokes = results.map((r): StrokeTake => {
     const mark = r.exp.grace ? 'grace' : r.grade === 'wrong' ? 'wrong' : r.dynamicOk === false ? 'strength' : undefined;
     const stroke: StrokeTake = [r.exp.note.tick, r.exp.note.inst, r.exp.els, r.hit ? Math.round(r.hit.time - r.exp.time) : null, r.hit?.velocity ?? null];
     if (mark) stroke.push(mark);
     return stroke;
   });
-  return extras.length ? { strokes, extras: extras.map((h) => [Math.round(h.time), h.inst, h.velocity]) } : { strokes };
+  const take: BarTake = { source, strokes };
+  if (extras.length) take.extras = extras.map((h) => [Math.round(h.time), h.inst, h.velocity]);
+  return take;
 }
 
 export function median(xs: number[]): number {

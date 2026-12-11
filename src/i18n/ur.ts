@@ -206,6 +206,7 @@ export const ur: Dict = {
   'Play drum sounds for my kit': 'میری کٹ کے لیے ڈرم کی آوازیں بجائیں',
   'Leave off if your module makes its own sound.': 'اگر آپ کا ماڈیول خود آواز دیتا ہے تو بند رکھیں۔',
   'Your data': 'آپ کا ڈیٹا',
+  'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'آپ کا براؤزر آپ کی پیش رفت محفوظ نہیں کر سکا۔ اسے کھونے سے بچانے کے لیے ترتیبات سے ایک کاپی برآمد کریں۔',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'سب کچھ صرف اسی براؤزر میں محفوظ ہے۔ بیک اپ لینے یا دوسرے کمپیوٹر پر لے جانے کے لیے ایک کاپی برآمد کریں۔',
   Export: 'برآمد',

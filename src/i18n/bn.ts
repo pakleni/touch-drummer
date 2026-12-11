@@ -206,6 +206,7 @@ export const bn: Dict = {
   'Play drum sounds for my kit': 'আমার কিটের জন্য ড্রামের শব্দ বাজান',
   'Leave off if your module makes its own sound.': 'আপনার মডিউল নিজেই শব্দ করলে বন্ধ রাখুন।',
   'Your data': 'আপনার ডেটা',
+  'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'আপনার ব্রাউজার আপনার অগ্রগতি সংরক্ষণ করতে পারেনি। যাতে হারিয়ে না যায়, সেটিংস থেকে একটি কপি রপ্তানি করুন।',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'সবকিছু শুধু এই ব্রাউজারে রাখা। ব্যাকআপ নিতে বা অন্য কম্পিউটারে নিতে একটি কপি রপ্তানি করুন।',
   Export: 'রপ্তানি',

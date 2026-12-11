@@ -220,6 +220,7 @@ export const ru: Dict = {
   'Play drum sounds for my kit': 'Озвучивать мою установку',
   'Leave off if your module makes its own sound.': 'Не включайте, если модуль звучит сам.',
   'Your data': 'Ваши данные',
+  'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'Браузер не смог сохранить ваш прогресс. Экспортируйте копию в настройках, чтобы не потерять его.',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'Всё хранится только в этом браузере. Экспортируйте копию для резервного хранения или переноса на другой компьютер.',
   Export: 'Экспорт',

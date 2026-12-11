@@ -258,7 +258,7 @@ export class Runner {
       // An extra hit counts against the lesson's accuracy, though not against any one skill.
       this.strokes += grade.extras.length;
       tally(grade.results, this.tallies);
-      this.take.push(takeBar(grade));
+      this.take.push(takeBar(bar, grade));
       this.state.results[this.index] = grade.results;
       this.state.extras[this.index] = grade.extras;
     }

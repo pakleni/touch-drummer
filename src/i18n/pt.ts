@@ -213,6 +213,7 @@ export const pt: Dict = {
   'Play drum sounds for my kit': 'Tocar sons para minha bateria',
   'Leave off if your module makes its own sound.': 'Deixe desligado se o seu módulo já tem som.',
   'Your data': 'Seus dados',
+  'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'Seu navegador não conseguiu salvar seu progresso. Exporte uma cópia nas Configurações para não perdê-lo.',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'Tudo fica salvo só neste navegador. Exporte uma cópia para fazer backup ou levar para outro computador.',
   Export: 'Exportar',

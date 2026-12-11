@@ -218,6 +218,7 @@ export const sr: Dict = {
   'Play drum sounds for my kit': 'Puštaj zvuk bubnjeva za moj set',
   'Leave off if your module makes its own sound.': 'Ostavi isključeno ako tvoj modul ima svoj zvuk.',
   'Your data': 'Tvoji podaci',
+  'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'Pregledač nije uspeo da sačuva tvoj napredak. Izvezi kopiju iz Podešavanja da ga ne izgubiš.',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'Sve se čuva samo u ovom pregledaču. Izvezi kopiju kao rezervu ili da je preneseš na drugi računar.',
   Export: 'Izvezi',

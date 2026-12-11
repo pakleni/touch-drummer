@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { defaultKeyMap, type KeyMap } from './core/keymap.ts';
 import { defaultNoteMap, type NoteMap } from './core/midimap.ts';
 import type { Instrument } from './core/music.ts';
-import { addPlayTime, newProgress, type Progress, reviveProgress } from './core/progress.ts';
+import { addPlayTime, newProgress, type Progress, reviveProgress, saveFitting } from './core/progress.ts';
 
 export interface Settings {
   midiInput: string;
@@ -118,6 +118,7 @@ function load(): State {
 
 let state = load();
 const listeners = new Set<() => void>();
+let unsaved = false;
 
 // Pick up changes saved by another tab, so this one doesn't overwrite them.
 globalThis.addEventListener?.('storage', (e: StorageEvent) => {
@@ -128,13 +129,14 @@ globalThis.addEventListener?.('storage', (e: StorageEvent) => {
 
 export const store = {
   get: () => state,
+  /** True while the latest changes are only in this tab, because the browser wouldn't store them. */
+  unsaved: () => unsaved,
   set(next: Partial<State>) {
     state = { ...state, ...next };
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state));
-    } catch (error) {
-      console.warn('Could not save progress.', error);
-    }
+    const saved = saveFitting(state.progress, (progress) => localStorage.setItem(KEY, JSON.stringify({ ...state, progress })));
+    unsaved = !saved;
+    // If nothing could be saved, everything stays here, so that an export still has it all.
+    if (saved) state = { ...state, progress: saved };
     for (const fn of [...listeners]) fn();
   },
   settings(patch: Partial<Settings>) {

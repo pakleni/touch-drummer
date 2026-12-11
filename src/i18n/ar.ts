@@ -212,6 +212,7 @@ export const ar: Dict = {
   'Play drum sounds for my kit': 'شغّل أصوات الطبول لطقمي',
   'Leave off if your module makes its own sound.': 'اتركه مطفأً إن كانت وحدتك تصدر صوتها.',
   'Your data': 'بياناتك',
+  'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'تعذّر على متصفحك حفظ تقدمك. صدّر نسخة من الإعدادات حتى لا تفقده.',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'كل شيء محفوظ في هذا المتصفح فقط. صدّر نسخة لحفظها احتياطيًا أو نقلها إلى حاسوب آخر.',
   Export: 'تصدير',
