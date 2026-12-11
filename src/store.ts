@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { cleanSettings } from './core/settings.ts';
 import { defaultKeyMap, type KeyMap } from './core/keymap.ts';
 import { defaultNoteMap, type NoteMap } from './core/midimap.ts';
 import type { Instrument } from './core/music.ts';
@@ -100,7 +101,7 @@ export function reviveState(data: unknown): State {
   // Version 2 measured skills by accuracy over the last few lessons. Those numbers don't carry over,
   // so skills are measured afresh; everything else, opened skills included, is kept.
   if (d.version === 2) progress.elements = {};
-  return { version: 3, settings: { ...base.settings, ...settings }, noteMap: d.noteMap ?? base.noteMap, keyMap: d.keyMap ?? base.keyMap, progress };
+  return { version: 3, settings: cleanSettings(settings, base.settings), noteMap: d.noteMap ?? base.noteMap, keyMap: d.keyMap ?? base.keyMap, progress };
 }
 
 function load(): State {

@@ -80,7 +80,7 @@ The keyboard sits on the home row, with kick on Space:
 | high tom | mid tom | floor tom | snare | hi-hat foot | hi-hat | open hi-hat | ride | crash |
 
 With a kit connected, click its name under the logo to change to the keyboard, and again to change back. With several kits, pick
-one, or all of them, under Settings → Kit and timing. The same choice is under Settings → Kit and timing.
+one, or all of them, under Settings → Kit and timing.
 
 Hold Shift for an accent or Alt for a ghost note. To change keys, use Settings → Advanced → Keyboard keys.
 
@@ -100,8 +100,8 @@ replaces your own progress, so export that first.
 
 ## Limits
 
-- MIDI cannot tell the ride bow from its bell, or which hand struck a pad, so the ride bell is played on the same
-  pad as the ride bow.
+- The app has a single ride pad, so the ride bell and the ride bow count as the same stroke, even if your kit
+  sends the bell as a separate note. MIDI also can't tell which hand struck a pad.
 - Open versus closed hi-hat relies on the module sending different notes. If yours doesn't, turn on "same
   pad" under Advanced.
 - A flam or drag is graded as extra strokes about 35 ms apart, so keep the double-trigger filter low
