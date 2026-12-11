@@ -68,8 +68,8 @@ test('an extra hit fails the bar, and belongs to the bar it falls in', () => {
   assert.equal(g.passed, false);
   assert.deepEqual(g.extras.map((h) => h.time), [900, 1500]);
   assert.ok(g.results.every((r) => r.grade === 'good'), 'the written strokes are still good');
-  const edges = gradeBar(snares, [...onBeat, hit(-30, 'tom1'), hit(2400, 'tom1')], BPM);
-  assert.deepEqual(edges.extras, [], 'before and after the bar is another bar');
+  const edges = gradeBar(snares, [...onBeat, hit(-200, 'tom1'), hit(2400, 'tom1')], BPM);
+  assert.deepEqual(edges.extras, [], 'well before and after the bar is another bar');
   assert.ok(gradeBar(snares, [...onBeat, hit(2380, 'snare')], BPM).passed, 'the next downbeat played early');
   assert.ok(edges.passed);
   assert.deepEqual(gradeBar(snares, onBeat, BPM, DEFAULT_GRADE, 1000).extras, []);
@@ -109,6 +109,15 @@ test('open and closed hi-hat can be judged as one pad', () => {
   const b = bar(note(0, 'openhat'));
   assert.equal(gradeBar(b, [hit(0, 'hihat')], BPM).passed, false);
   assert.equal(gradeBar(b, [hit(0, 'hihat')], BPM, { ...DEFAULT_GRADE, mergeHats: true }).passed, true);
+});
+
+test('a stray hit just before the barline is an extra in the bar it leads into', () => {
+  const lead = (time: number) => gradeBar(snares, [...onBeat, hit(time, 'kick')], BPM);
+  assert.equal(lead(-100).extras.length, 1, '100 ms before the bar belongs to this bar');
+  assert.equal(lead(-100).passed, false);
+  assert.equal(lead(-150).extras.length, 0, 'earlier than that is the previous bar\'s to judge');
+  const before = gradeBar(snares, [...onBeat, hit(barMs(BPM) - 100, 'kick')], BPM);
+  assert.equal(before.extras.length, 0, 'and this bar leaves its last 120 ms to the next one');
 });
 
 test('live grading leaves strokes that can still be played pending', () => {

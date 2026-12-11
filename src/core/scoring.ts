@@ -173,9 +173,10 @@ export function gradeBar(bar: Bar, hits: Hit[], bpm: number, o: GradeOptions = D
 
   const pedalWritten = expected.some((e) => e.note.inst === 'pedal');
   // Each hit belongs to the bar it falls in, so one extra is never counted twice. Just before
-  // the barline it is most likely the next bar's first stroke played early, so it is left to that bar.
+  // the barline it is most likely the next bar's first stroke played early, so it is left to that bar,
+  // which counts it as an extra, if it matches none of its strokes, from that far before its start.
   const extras = sorted.filter(
-    (h) => !used.has(h) && h.time >= 0 && h.time < end - MAX_WINDOW_MS && h.time <= now && (pedalWritten || h.inst !== 'pedal'),
+    (h) => !used.has(h) && h.time >= -MAX_WINDOW_MS && h.time < end - MAX_WINDOW_MS && h.time <= now && (pedalWritten || h.inst !== 'pedal'),
   );
   const pending = results.some((r) => r.grade === 'pending');
   return {
