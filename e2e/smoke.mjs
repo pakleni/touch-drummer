@@ -134,6 +134,10 @@ try {
 
   await setTempo(page, 150);
   assert.equal((await saved(page)).progress.tempo, 150);
+  await page.evaluate(() => window.__send(99, 90, performance.now()));
+  assert.match(await page.getByTestId('unmapped').textContent(), /99/, 'a hit on an unassigned note is reported');
+  await page.evaluate(() => window.__send(99, 90, performance.now()));
+  assert.equal(await page.getByTestId('unmapped').count(), 1, 'once for each note');
 
   // ---- Lesson 1: start with the kick pad, play it cleanly ---------------------------------
   const one = await play(page, { start: () => hitPad(page, 'kick'), bpm: 150, shot: '03-playing.png' });

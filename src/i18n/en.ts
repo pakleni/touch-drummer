@@ -250,6 +250,7 @@ export const en = {
   '{n} more bars to judge it': '{n} more bars to judge it',
   '{n} more bars to judge it|one': '{n} more bar to judge it',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'Your browser could not save your progress. Export a copy from Settings so you do not lose it.',
+  'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.',
   'Beats without mistakes, last {n} lessons': 'Beats without mistakes, last {n} lessons',
   'Beats without mistakes, last {n} lessons|one': 'Beats without mistakes, last lesson',
   '{name}: beats without mistakes by lesson': '{name}: beats without mistakes by lesson',

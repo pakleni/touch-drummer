@@ -213,6 +213,7 @@ export const ar: Dict = {
   'Leave off if your module makes its own sound.': 'اتركه مطفأً إن كانت وحدتك تصدر صوتها.',
   'Your data': 'بياناتك',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'تعذّر على متصفحك حفظ تقدمك. صدّر نسخة من الإعدادات حتى لا تفقده.',
+  'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'أرسل الطقم النوتة {note} وليس لها طبل معيّن، لذلك تم تجاهلها. عيّنها من الإعدادات ضمن {where}.',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'كل شيء محفوظ في هذا المتصفح فقط. صدّر نسخة لحفظها احتياطيًا أو نقلها إلى حاسوب آخر.',
   Export: 'تصدير',

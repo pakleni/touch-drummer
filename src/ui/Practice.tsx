@@ -42,13 +42,16 @@ function makePlan() {
 }
 
 export function Practice() {
-  const { progress, settings } = useStore();
+  const { progress, settings, noteMap } = useStore();
   const midi = useMidi();
   const kit = kitsInUse(midi).length > 0;
   const [plan, setPlan] = useState(makePlan);
   const [snap, setSnap] = useState<RunnerState | null>(null);
   const [result, setResult] = useState<LessonResult | null>(null);
   const [blocked, setBlocked] = useState(false);
+  /** A MIDI note with no drum assigned that was just hit, until the next lesson starts or it is assigned. */
+  const [unmapped, setUnmapped] = useState<number | null>(null);
+  const warned = useRef(new Set<number>());
   const runner = useRef<Runner | null>(null);
   const starting = useRef(false);
   const endedAt = useRef(-Infinity);
@@ -105,6 +108,7 @@ export function Practice() {
     starting.current = false;
     if (!ok) return setBlocked(true);
     setBlocked(false);
+    setUnmapped(null);
     const replayed = planPlayed.current;
     if (!demo) planPlayed.current = true;
     (document.activeElement as HTMLElement | null)?.blur();
@@ -177,6 +181,17 @@ export function Practice() {
         else if (h.inst === s.padRetry) act.current.replay();
       }),
     [kit],
+  );
+
+  // A pad that isn't assigned is otherwise ignored without a word. Say so once for each note.
+  useEffect(
+    () =>
+      padHits.on((h) => {
+        if (h.inst || h.note === undefined || warned.current.has(h.note)) return;
+        warned.current.add(h.note);
+        setUnmapped(h.note);
+      }),
+    [],
   );
 
   useEffect(() => {
@@ -261,6 +276,11 @@ export function Practice() {
               </div>
             )}
           </>
+        )}
+        {unmapped !== null && !running && !noteMap[unmapped] && (
+          <p class="notice" data-testid="unmapped">
+            {t('Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.', { note: unmapped, where: t('Kit and timing') })}
+          </p>
         )}
         {blocked && <p class="notice">{t('Your browser blocked the sound. Click Start with the mouse once to allow it.')}</p>}
       </section>

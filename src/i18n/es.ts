@@ -214,6 +214,7 @@ export const es: Dict = {
   'Leave off if your module makes its own sound.': 'Déjalo desactivado si tu módulo ya suena.',
   'Your data': 'Tus datos',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'Tu navegador no pudo guardar tu progreso. Exporta una copia desde Ajustes para no perderlo.',
+  'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'Tu kit envió la nota {note}, que no tiene ningún tambor asignado, así que se ignoró. Asígnala en Ajustes, en {where}.',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'Todo se guarda solo en este navegador. Exporta una copia para respaldarla o llevarla a otro ordenador.',
   Export: 'Exportar',

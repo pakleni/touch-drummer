@@ -221,6 +221,7 @@ export const ru: Dict = {
   'Leave off if your module makes its own sound.': 'Не включайте, если модуль звучит сам.',
   'Your data': 'Ваши данные',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'Браузер не смог сохранить ваш прогресс. Экспортируйте копию в настройках, чтобы не потерять его.',
+  'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'Ваша установка отправила ноту {note}, к которой не назначен барабан, поэтому она проигнорирована. Назначьте её в настройках, в разделе «{where}».',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'Всё хранится только в этом браузере. Экспортируйте копию для резервного хранения или переноса на другой компьютер.',
   Export: 'Экспорт',

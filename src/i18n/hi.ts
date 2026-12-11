@@ -207,6 +207,7 @@ export const hi: Dict = {
   'Leave off if your module makes its own sound.': 'अगर आपका मॉड्यूल ख़ुद आवाज़ करता है तो बंद रखें।',
   'Your data': 'आपका डेटा',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'आपका ब्राउज़र आपकी प्रगति सहेज नहीं सका। इसे खोने से बचाने के लिए सेटिंग्स से एक प्रति निर्यात करें।',
+  'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'आपके किट ने नोट {note} भेजा, जिसे कोई ड्रम असाइन नहीं है, इसलिए उसे अनदेखा किया गया। इसे सेटिंग्स में {where} के अंतर्गत असाइन करें।',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'सब कुछ सिर्फ़ इसी ब्राउज़र में रखा है। बैकअप लेने या दूसरे कंप्यूटर पर ले जाने के लिए एक कॉपी निर्यात करें।',
   Export: 'निर्यात',
