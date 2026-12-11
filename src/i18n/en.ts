@@ -251,6 +251,7 @@ export const en = {
   '{n} more bars to judge it|one': '{n} more bar to judge it',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'Your browser could not save your progress. Export a copy from Settings so you do not lose it.',
   'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.',
+  'Your browser ran out of space, so the stroke recordings of your older lessons were removed to keep saving. Export a copy to keep the rest.': 'Your browser ran out of space, so the stroke recordings of your older lessons were removed to keep saving. Export a copy to keep the rest.',
   'Beats without mistakes, last {n} lessons': 'Beats without mistakes, last {n} lessons',
   'Beats without mistakes, last {n} lessons|one': 'Beats without mistakes, last lesson',
   '{name}: beats without mistakes by lesson': '{name}: beats without mistakes by lesson',

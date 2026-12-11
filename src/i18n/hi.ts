@@ -208,6 +208,7 @@ export const hi: Dict = {
   'Your data': 'आपका डेटा',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'आपका ब्राउज़र आपकी प्रगति सहेज नहीं सका। इसे खोने से बचाने के लिए सेटिंग्स से एक प्रति निर्यात करें।',
   'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'आपके किट ने नोट {note} भेजा, जिसे कोई ड्रम असाइन नहीं है, इसलिए उसे अनदेखा किया गया। इसे सेटिंग्स में {where} के अंतर्गत असाइन करें।',
+  'Your browser ran out of space, so the stroke recordings of your older lessons were removed to keep saving. Export a copy to keep the rest.': 'आपके ब्राउज़र में जगह खत्म हो गई, इसलिए सहेजना जारी रखने के लिए आपके पुराने पाठों की स्ट्रोक रिकॉर्डिंग हटा दी गईं। बाकी को बचाने के लिए एक प्रति निर्यात करें।',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'सब कुछ सिर्फ़ इसी ब्राउज़र में रखा है। बैकअप लेने या दूसरे कंप्यूटर पर ले जाने के लिए एक कॉपी निर्यात करें।',
   Export: 'निर्यात',

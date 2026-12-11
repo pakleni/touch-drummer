@@ -180,6 +180,32 @@ try {
   assert.ok(record.focus && record.version && record.grading.toleranceMs === 50, JSON.stringify(record.grading));
   assert.ok(record.take.every((bar) => bar.source && bar.why && bar.target && bar.strokes.every((s) => s[3] !== null)), 'every stroke was recorded as played');
   step(`lesson 1 played from a kick hit: 8 bars, ${one.accuracy}% accurate`);
+  // When the browser has no room for the recordings they are given up, and the player is told.
+  assert.ok((await saved(page)).progress.history[0].take, 'recordings are kept at first');
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    window.__restoreStorage = () => (Storage.prototype.setItem = original);
+    Storage.prototype.setItem = function (key, value) {
+      if (String(value).includes('"strokes"')) throw new DOMException('full', 'QuotaExceededError');
+      return original.call(this, key, value);
+    };
+  });
+  await page.goto(url + '#settings');
+  await page.evaluate(() => {
+    const slider = document.querySelector('input[type=range]');
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    set.call(slider, slider.value);
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.getByRole('alert').filter({ hasText: 'ran out of space' }).waitFor();
+  const trimmed = await saved(page);
+  assert.equal(trimmed.progress.history[0].take, undefined, 'the recordings were given up');
+  assert.equal(trimmed.progress.history.length, 1, 'but not the lesson');
+  await page.evaluate(() => window.__restoreStorage());
+  // The app logs the refused save, as it should; that is not an error in this run.
+  errors.splice(0, errors.length, ...errors.filter((e) => !e.startsWith('Could not save progress.')));
+  await page.goto(url + '#practice');
+  await page.getByTestId('staff').locator('svg').first().waitFor();
 
   // ---- Lesson 2: kick = next lesson; a missed note marks the bar and the lesson goes on ----
   await page.waitForTimeout(1700);

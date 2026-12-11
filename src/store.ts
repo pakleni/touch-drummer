@@ -3,7 +3,7 @@ import { cleanSettings } from './core/settings.ts';
 import { defaultKeyMap, type KeyMap } from './core/keymap.ts';
 import { defaultNoteMap, type NoteMap } from './core/midimap.ts';
 import type { Instrument } from './core/music.ts';
-import { addPlayTime, newProgress, type Progress, reviveProgress, saveFitting } from './core/progress.ts';
+import { addPlayTime, newProgress, type Progress, recordedLessons, reviveProgress, saveFitting } from './core/progress.ts';
 
 export interface Settings {
   midiInput: string;
@@ -120,6 +120,8 @@ function load(): State {
 let state = load();
 const listeners = new Set<() => void>();
 let unsaved = false;
+/** How many lessons' stroke recordings were given up to make saves fit, since the page opened. */
+let dropped = 0;
 
 // Pick up changes saved by another tab, so this one doesn't overwrite them.
 globalThis.addEventListener?.('storage', (e: StorageEvent) => {
@@ -136,10 +138,16 @@ let pending: ReturnType<typeof setTimeout> | undefined;
 function persist() {
   clearTimeout(pending);
   pending = undefined;
+  const before = [unsaved, dropped];
   const saved = saveFitting(state.progress, (progress) => localStorage.setItem(KEY, JSON.stringify({ ...state, progress })));
   unsaved = !saved;
   // If nothing could be saved, everything stays here, so that an export still has it all.
-  if (saved) state = { ...state, progress: saved };
+  if (saved) {
+    dropped += recordedLessons(state.progress) - recordedLessons(saved);
+    state = { ...state, progress: saved };
+  }
+  // A save that waited for its turn finishes after the screen was drawn, so tell it what happened.
+  if (before[0] !== unsaved || before[1] !== dropped) for (const fn of [...listeners]) fn();
 }
 
 // Don't lose a change that was still waiting when the page goes away.
@@ -150,6 +158,8 @@ export const store = {
   get: () => state,
   /** True while the latest changes are only in this tab, because the browser wouldn't store them. */
   unsaved: () => unsaved,
+  /** Whether recordings had to be given up to keep saving. */
+  dropped: () => dropped > 0,
   /** Change the state and save it, or with `later`, soon. */
   set(next: Partial<State>, later = false) {
     state = { ...state, ...next };

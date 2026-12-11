@@ -222,6 +222,7 @@ export const ru: Dict = {
   'Your data': 'Ваши данные',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'Браузер не смог сохранить ваш прогресс. Экспортируйте копию в настройках, чтобы не потерять его.',
   'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'Ваша установка отправила ноту {note}, к которой не назначен барабан, поэтому она проигнорирована. Назначьте её в настройках, в разделе «{where}».',
+  'Your browser ran out of space, so the stroke recordings of your older lessons were removed to keep saving. Export a copy to keep the rest.': 'В браузере закончилось место, поэтому записи ударов ваших старых уроков удалены, чтобы сохранение продолжалось. Экспортируйте копию, чтобы сохранить остальное.',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'Всё хранится только в этом браузере. Экспортируйте копию для резервного хранения или переноса на другой компьютер.',
   Export: 'Экспорт',

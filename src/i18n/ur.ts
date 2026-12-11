@@ -208,6 +208,7 @@ export const ur: Dict = {
   'Your data': 'آپ کا ڈیٹا',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'آپ کا براؤزر آپ کی پیش رفت محفوظ نہیں کر سکا۔ اسے کھونے سے بچانے کے لیے ترتیبات سے ایک کاپی برآمد کریں۔',
   'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'آپ کے کٹ نے نوٹ {note} بھیجا جس کے لیے کوئی ڈرم مقرر نہیں، اس لیے اسے نظر انداز کر دیا گیا۔ اسے ترتیبات میں {where} کے تحت مقرر کریں۔',
+  'Your browser ran out of space, so the stroke recordings of your older lessons were removed to keep saving. Export a copy to keep the rest.': 'آپ کے براؤزر میں جگہ ختم ہو گئی، اس لیے محفوظ کرنا جاری رکھنے کے لیے آپ کے پرانے اسباق کی اسٹروک ریکارڈنگز ہٹا دی گئیں۔ باقی کو رکھنے کے لیے ایک کاپی برآمد کریں۔',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'سب کچھ صرف اسی براؤزر میں محفوظ ہے۔ بیک اپ لینے یا دوسرے کمپیوٹر پر لے جانے کے لیے ایک کاپی برآمد کریں۔',
   Export: 'برآمد',

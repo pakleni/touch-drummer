@@ -207,6 +207,7 @@ export const zh: Dict = {
   'Your data': '你的数据',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': '浏览器无法保存你的进度。请在“设置”中导出副本，以免丢失。',
   'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': '你的鼓组发送了音符 {note}，但它没有分配到任何鼓，所以被忽略了。请在“设置”的“{where}”中分配。',
+  'Your browser ran out of space, so the stroke recordings of your older lessons were removed to keep saving. Export a copy to keep the rest.': '浏览器空间不足，为了能继续保存，已删除较早课程的击打录音。请导出一份副本以保留其余内容。',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.': '所有数据仅保存在此浏览器中。导出副本以备份或迁移到另一台电脑。',
   Export: '导出',
   Import: '导入',

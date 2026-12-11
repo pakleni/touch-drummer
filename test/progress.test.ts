@@ -14,6 +14,7 @@ import {
   keepOpened,
   type LessonRecord,
   MIN_BARS,
+  recordedLessons,
   saveFitting,
   newProgress,
   openElements,
@@ -318,6 +319,8 @@ test('a save that does not fit gives up the oldest stroke recordings, and says w
   const room = (takes: number) => (x: ReturnType<typeof newProgress>) => {
     if (x.history.filter((h) => h.take).length > takes) throw new Error('full');
   };
+  assert.equal(recordedLessons(p), 8);
+  assert.equal(recordedLessons(saveFitting(p, room(5))!), 4, 'what was given up can be counted');
   assert.equal(saveFitting(p, room(8)), p, 'all of it fits');
   assert.deepEqual(saveFitting(p, room(5))!.history.filter((h) => h.take).map((h) => h.at), [4, 5, 6, 7]);
   assert.equal(saveFitting(p, room(0))!.history.length, 8, 'the lessons themselves are kept');

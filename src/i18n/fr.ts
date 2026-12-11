@@ -214,6 +214,7 @@ export const fr: Dict = {
   'Your data': 'Vos données',
   'Your browser could not save your progress. Export a copy from Settings so you do not lose it.': 'Votre navigateur n’a pas pu enregistrer votre progression. Exportez une copie depuis les Réglages pour ne pas la perdre.',
   'Your kit sent note {note}, which has no drum assigned, so it was ignored. Assign it under {where} in Settings.': 'Votre kit a envoyé la note {note}, qui n’est assignée à aucun élément, elle a donc été ignorée. Assignez-la dans les Réglages, sous {where}.',
+  'Your browser ran out of space, so the stroke recordings of your older lessons were removed to keep saving. Export a copy to keep the rest.': 'Votre navigateur manque d’espace : les enregistrements des frappes de vos plus anciennes leçons ont été supprimés pour continuer à enregistrer. Exportez une copie pour garder le reste.',
   'Everything is stored in this browser only. Export a copy to back it up or move it to another computer.':
     'Tout est enregistré uniquement dans ce navigateur. Exportez une copie pour la sauvegarder ou la transférer sur un autre ordinateur.',
   Export: 'Exporter',
