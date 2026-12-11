@@ -127,20 +127,39 @@ globalThis.addEventListener?.('storage', (e: StorageEvent) => {
   for (const fn of [...listeners]) fn();
 });
 
+/** A settings change is saved this long after the last one, so dragging a slider doesn't rewrite everything on every move. */
+const SAVE_DELAY_MS = 300;
+let pending: ReturnType<typeof setTimeout> | undefined;
+
+/** Write the state to the browser's storage now, and drop any save that was waiting. */
+function persist() {
+  clearTimeout(pending);
+  pending = undefined;
+  const saved = saveFitting(state.progress, (progress) => localStorage.setItem(KEY, JSON.stringify({ ...state, progress })));
+  unsaved = !saved;
+  // If nothing could be saved, everything stays here, so that an export still has it all.
+  if (saved) state = { ...state, progress: saved };
+}
+
+// Don't lose a change that was still waiting when the page goes away.
+globalThis.addEventListener?.('pagehide', () => pending && persist());
+globalThis.document?.addEventListener('visibilitychange', () => document.hidden && pending && persist());
+
 export const store = {
   get: () => state,
   /** True while the latest changes are only in this tab, because the browser wouldn't store them. */
   unsaved: () => unsaved,
-  set(next: Partial<State>) {
+  /** Change the state and save it, or with `later`, soon. */
+  set(next: Partial<State>, later = false) {
     state = { ...state, ...next };
-    const saved = saveFitting(state.progress, (progress) => localStorage.setItem(KEY, JSON.stringify({ ...state, progress })));
-    unsaved = !saved;
-    // If nothing could be saved, everything stays here, so that an export still has it all.
-    if (saved) state = { ...state, progress: saved };
+    if (later) {
+      clearTimeout(pending);
+      pending = setTimeout(persist, SAVE_DELAY_MS);
+    } else persist();
     for (const fn of [...listeners]) fn();
   },
   settings(patch: Partial<Settings>) {
-    store.set({ settings: { ...state.settings, ...patch } });
+    store.set({ settings: { ...state.settings, ...patch } }, true);
   },
   progress(update: (p: Progress) => Progress) {
     store.set({ progress: update(state.progress) });

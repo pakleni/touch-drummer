@@ -39,7 +39,11 @@ const persist = async (page) => {
   await toggle.click();
   await toggle.click();
 };
-const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('touch-drummer')));
+// Settings are saved a moment after the last change, so give a pending save time to land.
+const saved = async (page) => {
+  await page.waitForTimeout(400);
+  return page.evaluate(() => JSON.parse(localStorage.getItem('touch-drummer')));
+};
 
 async function newPage(options = {}, init = fakeKit) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options });
@@ -138,6 +142,29 @@ try {
   assert.match(await page.getByTestId('unmapped').textContent(), /99/, 'a hit on an unassigned note is reported');
   await page.evaluate(() => window.__send(99, 90, performance.now()));
   assert.equal(await page.getByTestId('unmapped').count(), 1, 'once for each note');
+  // Dragging a slider saves once it settles, not on every move.
+  await page.goto(url + '#settings');
+  const writes = await page.evaluate(async () => {
+    let n = 0;
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (...args) {
+      if (args[0] === 'touch-drummer') n++;
+      return original.apply(this, args);
+    };
+    const slider = document.querySelector('input[type=range]');
+    const was = slider.value;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    for (const v of [slider.min, slider.max, slider.min, was]) {
+      set.call(slider, v);
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    await new Promise((done) => setTimeout(done, 700));
+    Storage.prototype.setItem = original;
+    return n;
+  });
+  assert.equal(writes, 1, 'four slider moves, one save');
+  await page.goto(url + '#practice');
+  await page.getByTestId('staff').locator('svg').first().waitFor();
 
   // ---- Lesson 1: start with the kick pad, play it cleanly ---------------------------------
   const one = await play(page, { start: () => hitPad(page, 'kick'), bpm: 150, shot: '03-playing.png' });
