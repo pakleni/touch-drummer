@@ -55,6 +55,8 @@ const lesson = (p: Progress, bpm: number, skills: Record<string, Play>, rest = 0
     t.ok = t.n;
     t.bars = bars;
     t.errBars = Math.round(err * bars);
+    t.beats = bars * 4;
+    t.errBeats = Math.round(err * bars * 4);
     tallies[id] = t;
     offSum += t.off;
     offCount += t.m;

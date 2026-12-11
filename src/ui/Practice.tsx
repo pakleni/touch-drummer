@@ -73,7 +73,8 @@ export function Practice() {
         failed: summary.failedAttempts,
         accuracy: summary.accuracy,
         seconds: summary.seconds,
-        elements: Object.fromEntries(Object.entries(summary.tallies).map(([id, t]) => [id, { n: t.n, ok: t.ok, bars: t.bars, err: t.errBars }])),
+        elements: Object.fromEntries(Object.entries(summary.tallies).map(([id, t]) => [id, { n: t.n, ok: t.ok, bars: t.bars, err: t.errBars, beats: t.beats, errBeats: t.errBeats }])),
+        take: summary.take,
       };
       const timing = { offSum: summary.offSum, offCount: summary.offCount };
       store.progress((p) => keepOpened(applyLesson(keepOpened(p, bpm, tol), bpm, summary.tallies, timing, record, tol), bpm, tol));

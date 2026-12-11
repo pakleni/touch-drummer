@@ -305,7 +305,7 @@ function Advanced() {
 function Data() {
   const [message, setMessage] = useState('');
   const download = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(store.get(), null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(store.get())], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = `touch-drummer-${new Date().toISOString().slice(0, 10)}.json`;

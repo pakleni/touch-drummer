@@ -1,4 +1,4 @@
-import { barMs, type Bar, type Instrument, type Note, tickToMs } from './music.ts';
+import { barMs, type Bar, type Instrument, type Note, PPQ, tickToMs } from './music.ts';
 
 export interface Hit {
   inst: Instrument;
@@ -193,23 +193,29 @@ export interface Tally {
   /** Bars the element was in, and how many of them it had a mistake in. */
   bars: number;
   errBars: number;
+  /** The same by beat, which is what mastery goes by: one slip doesn't write off a whole busy bar. */
+  beats: number;
+  errBeats: number;
 }
 
-export const emptyTally = (): Tally => ({ n: 0, ok: 0, off: 0, sq: 0, m: 0, bars: 0, errBars: 0 });
+export const emptyTally = (): Tally => ({ n: 0, ok: 0, off: 0, sq: 0, m: 0, bars: 0, errBars: 0, beats: 0, errBeats: 0 });
 
 /** A stroke that counts against its element: missed, on the wrong pad, or at the wrong strength. */
 export const isError = (r: Result): boolean => r.grade === 'miss' || r.grade === 'wrong' || r.dynamicOk === false;
 
 /** Add one graded bar to per-element tallies. Grace notes aren't timed; a flam is timed on its main stroke. */
 export function tally(results: Result[], into: Record<string, Tally> = {}): Record<string, Tally> {
-  const inBar = new Set<string>();
-  const wrong = new Set<string>();
+  // Per element in this bar: the beats it was in, and those it had a mistake in.
+  const inBar = new Map<string, { beats: Set<number>; wrong: Set<number> }>();
   for (const r of results) {
     if (r.grade === 'pending') continue;
     for (const el of r.exp.els) {
       const t = (into[el] ??= emptyTally());
-      inBar.add(el);
-      if (isError(r)) wrong.add(el);
+      const seen = inBar.get(el) ?? { beats: new Set<number>(), wrong: new Set<number>() };
+      inBar.set(el, seen);
+      const beat = Math.floor(r.exp.note.tick / PPQ);
+      seen.beats.add(beat);
+      if (isError(r)) seen.wrong.add(beat);
       t.n++;
       if (r.accurate) t.ok++;
       if (r.offset !== undefined) {
@@ -219,9 +225,37 @@ export function tally(results: Result[], into: Record<string, Tally> = {}): Reco
       }
     }
   }
-  for (const el of inBar) into[el]!.bars++;
-  for (const el of wrong) into[el]!.errBars++;
+  for (const [el, { beats, wrong }] of inBar) {
+    const t = into[el]!;
+    t.bars++;
+    t.beats += beats.size;
+    t.errBeats += wrong.size;
+    if (wrong.size) t.errBars++;
+  }
   return into;
+}
+
+/**
+ * One written stroke as it was played: tick, pad, skills, how late in ms (null if not hit) and velocity.
+ * The last entry marks a grace note, a miss that hit another pad, or a ghost or accent at the wrong strength.
+ */
+export type StrokeTake = [number, Instrument, string[], number | null, number | null, ('grace' | 'wrong' | 'strength')?];
+
+/** A bar as it was played, kept so that other ways of judging can be tried on real playing later. */
+export interface BarTake {
+  strokes: StrokeTake[];
+  /** Hits no stroke asked for: ms from the start of the bar, pad and velocity. */
+  extras?: [number, Instrument, number][];
+}
+
+export function takeBar({ results, extras }: Pick<BarGrade, 'results' | 'extras'>): BarTake {
+  const strokes = results.map((r): StrokeTake => {
+    const mark = r.exp.grace ? 'grace' : r.grade === 'wrong' ? 'wrong' : r.dynamicOk === false ? 'strength' : undefined;
+    const stroke: StrokeTake = [r.exp.note.tick, r.exp.note.inst, r.exp.els, r.hit ? Math.round(r.hit.time - r.exp.time) : null, r.hit?.velocity ?? null];
+    if (mark) stroke.push(mark);
+    return stroke;
+  });
+  return extras.length ? { strokes, extras: extras.map((h) => [Math.round(h.time), h.inst, h.velocity]) } : { strokes };
 }
 
 export function median(xs: number[]): number {

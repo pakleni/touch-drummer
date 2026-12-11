@@ -4,7 +4,7 @@ import { calibrate } from '../src/core/calibration.ts';
 import { LessonFlow } from '../src/core/flow.ts';
 import { parseNoteOn } from '../src/core/midimap.ts';
 import { type Bar, barMs, type Instrument, type Note, tickToMs } from '../src/core/music.ts';
-import { align, DEFAULT_GRADE, gradeBar, type Hit, tally } from '../src/core/scoring.ts';
+import { align, DEFAULT_GRADE, gradeBar, type Hit, takeBar, tally } from '../src/core/scoring.ts';
 
 const BPM = 100; // 600 ms a beat, 50 ms a tick
 const note = (tick: number, inst: Instrument, dyn: Note['dyn'] = 'normal', els = ['x'], grace?: 1 | 2): Note => ({
@@ -126,7 +126,7 @@ test('tallies count strokes per element, with the early/late offsets', () => {
   const b = bar(note(0, 'kick', 'normal', ['kick13']), note(12, 'snare', 'normal', ['snare24', 'accent']));
   const g = gradeBar(b, [hit(30, 'kick'), hit(600, 'snare')], BPM);
   const t = tally(g.results);
-  assert.deepEqual(t['kick13'], { n: 1, ok: 1, off: 30, sq: 900, m: 1, bars: 1, errBars: 0 });
+  assert.deepEqual(t['kick13'], { n: 1, ok: 1, off: 30, sq: 900, m: 1, bars: 1, errBars: 0, beats: 1, errBeats: 0 });
   assert.deepEqual(Object.keys(t).sort(), ['accent', 'kick13', 'snare24']);
 });
 
@@ -137,6 +137,30 @@ test('a bar counts once per element, and as a mistake if any of its strokes was 
   assert.deepEqual([t['accent']!.bars, t['accent']!.errBars], [1, 1], 'too soft for an accent');
   tally(gradeBar(b, [hit(0, 'kick'), hit(1200, 'kick'), hit(600, 'snare', 120)], BPM).results, t);
   assert.deepEqual([t['kick13']!.bars, t['kick13']!.errBars, t['kick13']!.n], [2, 1, 4]);
+});
+
+test('mistakes are counted by beat, so one slip in a busy bar is a quarter of it', () => {
+  const ticks = [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45];
+  const busy = bar(...ticks.map((t) => note(t, 'hihat', 'normal', ['hat16'])), note(0, 'kick', 'normal', ['kick13']));
+  const all = ticks.map((t) => hit(tickToMs(t, BPM), 'hihat'));
+  // Two hats lost in the first beat, and the only kick.
+  const t = tally(gradeBar(busy, all.slice(2), BPM).results);
+  assert.deepEqual([t['hat16']!.beats, t['hat16']!.errBeats, t['hat16']!.errBars], [4, 1, 1]);
+  assert.deepEqual([t['kick13']!.beats, t['kick13']!.errBeats], [1, 1], 'a lone stroke still costs the lot');
+});
+
+test('a bar is kept as it was played', () => {
+  const b = bar(note(0, 'kick'), note(12, 'snare', 'accent'), note(24, 'kick'), note(36, 'snare'));
+  const g = gradeBar(b, [hit(20, 'kick', 90), hit(600, 'snare', 60), hit(1800, 'floor', 70), hit(900, 'crash', 50)], BPM);
+  assert.deepEqual(takeBar(g), {
+    strokes: [
+      [0, 'kick', ['x'], 20, 90],
+      [12, 'snare', ['x'], 0, 60, 'strength'],
+      [24, 'kick', ['x'], null, null],
+      [36, 'snare', ['x'], null, null, 'wrong'],
+    ],
+    extras: [[900, 'crash', 50]],
+  });
 });
 
 const unit = (n: number): Bar[] => Array.from({ length: n }, () => bar(note(0, 'kick')));

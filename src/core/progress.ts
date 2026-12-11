@@ -1,5 +1,5 @@
 import { ELEMENTS, INITIAL_ELEMENTS } from './elements.ts';
-import type { Tally } from './scoring.ts';
+import type { BarTake, Tally } from './scoring.ts';
 
 // ALPHA, MIN_BARS and HYSTERESIS were tuned by simulating players: a steady one masters a focus
 // skill in about 4 lessons, and one bad bar after that rarely costs the mastery.
@@ -13,7 +13,7 @@ const FULL_STEP_BARS = 4;
 export const MIN_BARS = 16;
 /** Mastery is gained at the limits and lost only beyond this multiple of them, so it doesn't flicker. */
 const HYSTERESIS = 1.5;
-/** Error rate (share of bars with a mistake) a mastered skill stays under. */
+/** Error rate (share of beats with a mistake) a mastered skill stays under. */
 export const ERROR_LIMIT = 0.1;
 /** A skill mastered this much slower stays open at a new tempo, its old measures counting half. */
 const CARRY_RATIO = 1.1;
@@ -32,7 +32,7 @@ export interface SkillStat {
   sq: number;
   /** Weight behind the timing sums. A lesson with nothing else to time against adds none. */
   tw: number;
-  /** Share of bars with a mistake, and its weight. */
+  /** Share of the skill's beats with a mistake, and its weight. Saves from before counted bars. */
   err: number;
   ew: number;
   /** Bars played with the skill in them. */
@@ -49,8 +49,10 @@ export interface LessonRecord {
   failed: number;
   accuracy: number;
   seconds: number;
-  /** Per skill: strokes and accurate ones, and bars and bars with a mistake. */
-  elements: Record<string, { n: number; ok: number; bars?: number; err?: number }>;
+  /** Per skill: strokes and accurate ones, bars and bars with a mistake, and the same by beat. */
+  elements: Record<string, { n: number; ok: number; bars?: number; err?: number; beats?: number; errBeats?: number }>;
+  /** Every bar as it was played. Lessons from before this was kept have none. */
+  take?: BarTake[];
 }
 
 export interface Progress {
@@ -89,7 +91,7 @@ export interface Measures {
   bias: number | null;
   /** How much its strokes scatter, ms. Null until timed. */
   spread: number | null;
-  /** Share of its bars with a mistake. Null until played. */
+  /** Share of its beats with a mistake. Null until played. */
   errorRate: number | null;
   bars: number;
 }
@@ -260,7 +262,7 @@ export function updateStat(old: SkillStat | undefined, t: Tally, lesson: LessonT
     s.sq = step * meanSq + (1 - step) * s.sq;
     s.tw = step + (1 - step) * s.tw;
   }
-  s.err = step * (t.errBars / t.bars) + (1 - step) * s.err;
+  s.err = step * (t.errBeats / t.beats) + (1 - step) * s.err;
   s.ew = step + (1 - step) * s.ew;
   s.bars += t.bars;
   s.mastered = judge(s, toleranceMs);

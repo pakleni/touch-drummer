@@ -27,8 +27,8 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
   - *timing*: how early or late the skill sits against the rest of the groove (so a setup delay cancels
     out), under a quarter of the tolerance (12.5 ms at ±50);
   - *steadiness*: how much its strokes scatter, under half the tolerance (25 ms);
-  - *mistakes*: the share of its bars with a missed stroke or a ghost note or accent at the wrong strength,
-    under 10%.
+  - *mistakes*: the share of its beats with a missed stroke or a ghost note or accent at the wrong strength,
+    under 10%. Counting beats rather than bars keeps one slip from writing off a whole bar of a busy skill.
 
   Each lesson moves the numbers a tenth of the way toward what you played (so a lesson fades over about ten),
   a full step for a skill in four or more bars and less for fewer, and a skill is judged only once it has been in 16 bars. A skill that is mastered
@@ -56,6 +56,8 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
 - **Daily goal:** every second played today adds up toward a goal you set (10 minutes by default).
 - **Practice calendar:** on the Stats page, one square per day, darker the closer you came to the goal. The
   minutes of every day are kept for good, and so is the lesson count, though the lesson list keeps only the latest 300.
+- **Saved strokes:** each of those lessons also keeps every stroke as played (how early or late, how hard, and
+  any extra hits), so the way skills are judged can be tuned on real playing.
 
 The 23 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
 crash hits · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16th runs · high tom · mid tom · floor

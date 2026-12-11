@@ -1,6 +1,6 @@
 import { type BarStatus, LessonFlow } from '../core/flow.ts';
 import { BAR, type Bar, barMs, type Phrase, PPQ } from '../core/music.ts';
-import { type GradeOptions, gradeBar, type Hit, type Result, type Tally, tally } from '../core/scoring.ts';
+import { type BarTake, type GradeOptions, gradeBar, type Hit, type Result, takeBar, type Tally, tally } from '../core/scoring.ts';
 import { GRACE_GAP_MS } from '../core/scoring.ts';
 import { hits as padHits } from '../input/input.ts';
 import { audio } from './engine.ts';
@@ -48,6 +48,8 @@ export interface LessonSummary {
   offSum: number;
   offCount: number;
   tallies: Record<string, Tally>;
+  /** Every bar as it was played, in order. */
+  take: BarTake[];
   seconds: number;
 }
 
@@ -93,6 +95,7 @@ export class Runner {
   private scoredAt = 0;
   private dirty = true;
   private tallies: Record<string, Tally> = {};
+  private take: BarTake[] = [];
   private strokes = 0;
   private accurate = 0;
   private offSum = 0;
@@ -255,6 +258,7 @@ export class Runner {
       // An extra hit counts against the lesson's accuracy, though not against any one skill.
       this.strokes += grade.extras.length;
       tally(grade.results, this.tallies);
+      this.take.push(takeBar(grade));
       this.state.results[this.index] = grade.results;
       this.state.extras[this.index] = grade.extras;
     }
@@ -303,6 +307,7 @@ export class Runner {
       offSum: this.offSum,
       offCount: this.offCount,
       tallies: this.tallies,
+      take: this.take,
       seconds: ((this.slot + 1) * this.slotMs + COUNT_IN_BEATS * this.beatMs) / 1000,
     });
   }

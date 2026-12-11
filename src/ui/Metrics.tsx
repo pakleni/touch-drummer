@@ -32,7 +32,7 @@ export function reasons(s: ElementInfo, toleranceMs: number): string[] {
   if (s.bias !== null && Math.abs(s.bias) >= l.bias)
     out.push(t(s.bias > 0 ? 'Drags {n} ms behind the rest of the groove' : 'Rushes {n} ms ahead of the rest of the groove', { n: ms(s.bias) }));
   if (s.spread !== null && s.spread >= l.spread) out.push(t('Uneven: strokes scatter ±{n} ms, aim for ±{m}', { n: ms(s.spread), m: ms(l.spread) }));
-  if (s.errorRate !== null && s.errorRate >= l.error) out.push(t('Mistakes in {p} of its bars, aim for under {m}', { p: percent(s.errorRate), m: percent(l.error) }));
+  if (s.errorRate !== null && s.errorRate >= l.error) out.push(t('Mistakes in {p} of its beats, aim for under {m}', { p: percent(s.errorRate), m: percent(l.error) }));
   if (s.bars < MIN_BARS) out.push(tn('{n} more bars to judge it', MIN_BARS - Math.floor(s.bars)));
   return out;
 }
@@ -50,7 +50,9 @@ function SkillTile({ info, current, end }: { info: ElementInfo; current: boolean
   const trend = progress.history
     .flatMap((h) => {
       const x = h.elements[info.id];
-      return x?.bars ? [Math.round((1 - (x.err ?? 0) / x.bars) * 100)] : [];
+      // Lessons from before beats were counted show their bars instead.
+      const share = x?.beats ? (x.errBeats ?? 0) / x.beats : x?.bars ? (x.err ?? 0) / x.bars : null;
+      return share === null ? [] : [Math.round((1 - share) * 100)];
     })
     .slice(-CHART_LESSONS);
   const closeness = info.raw === null ? 0 : Math.min(1, 1 / Math.max(info.raw, 1e-6)) * Math.min(1, info.bars / MIN_BARS);
@@ -79,8 +81,8 @@ function SkillTile({ info, current, end }: { info: ElementInfo; current: boolean
         )}
         {trend.length > 0 && (
           <div class="card-chart">
-            <span class="card-chart-label">{tn('Bars without mistakes, last {n} lessons', trend.length)}</span>
-            <Sparkline values={trend} label={t('{name}: bars without mistakes by lesson', { name })} goal={(1 - limits(settings.toleranceMs).error) * 100} />
+            <span class="card-chart-label">{tn('Beats without mistakes, last {n} lessons', trend.length)}</span>
+            <Sparkline values={trend} label={t('{name}: beats without mistakes by lesson', { name })} goal={(1 - limits(settings.toleranceMs).error) * 100} />
           </div>
         )}
         {info.state !== 'locked' && (
