@@ -5,6 +5,8 @@ and every stroke graded against the click. Skills unlock one by one as you maste
 
 ## Run it
 
+You need Node 22.18 or newer.
+
 ```sh
 npm install
 npm run dev        # then open the printed http://localhost:5173 address
