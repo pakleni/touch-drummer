@@ -66,7 +66,7 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
   their lessons.
 
 The 23 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
-crash hits · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16th runs · high tom · mid tom · floor
+crash hits · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16ths · high tom · mid tom · floor
 tom · one-beat fills · open hi-hat · ride · long fills · ghost notes · accents · hi-hat
 foot · kick doubles · triplets · shuffle · grace notes (flams and drags). Everything can be played on a standard kit with one bass pedal.
 

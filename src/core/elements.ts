@@ -25,7 +25,7 @@ export const ELEMENTS: Element[] = [
   { id: 'snare-and', name: 'Snare on the "&"', hint: "Let your left hand answer between the beats without disturbing the right hand's pulse." },
   { id: 'hat16', name: 'Hi-hat 16ths', hint: 'Alternate your hands, right-left, and let the right drop to the snare on 2 and 4.' },
   { id: 'kick-ea', name: 'Kick on "e" / "a"', hint: 'Count "1 e and a" aloud and place the kick exactly on the "e" or the "a".' },
-  { id: 'snare16', name: 'Snare 16th runs', hint: 'Alternate right-left on the snare and leave the cymbal out until the run is over.' },
+  { id: 'snare16', name: 'Snare 16ths', hint: 'Count "1 e & a" aloud and keep your hands alternating through the gaps.' },
   { id: 'tom-high', name: 'High tom', hint: 'Move to the high tom early and play it as relaxed as the snare, right hand first.' },
   { id: 'tom-mid', name: 'Mid tom', hint: 'Walk from the high tom down to the mid tom, alternating hands without rushing.' },
   { id: 'tom-floor', name: 'Floor tom', hint: 'Turn from the hips to reach the floor tom, and keep your hands alternating.' },
@@ -83,6 +83,11 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
   );
   const snareRuns = chains(bar.notes.filter((n) => n.inst === 'snare' && n.dyn !== 'ghost').map((n) => n.tick)).filter((c) => c.length >= 3);
   const inSnareRun = (tick: number) => snareRuns.some((c) => c.includes(tick));
+  // Snare 16ths: a run of three or more, a stroke on an "e" or "a", or one right beside such a stroke ("XX_X" is one figure).
+  const openSnare = bar.notes.filter((n) => n.inst === 'snare' && n.dyn !== 'ghost');
+  const onEA = (tick: number) => p(tick) === 3 || p(tick) === 9;
+  const snare16th = (tick: number) =>
+    inSnareRun(tick) || onEA(tick) || openSnare.some((o) => Math.abs(o.tick - tick) === 3 && onEA(o.tick));
   const kickChains = chains(groove.filter((n) => n.inst === 'kick').map((n) => n.tick));
   const kickRun = (tick: number) => kickChains.find((c) => c.includes(tick))?.length ?? 1;
 
@@ -92,7 +97,7 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
     if (n.tick >= fillAt) {
       e.add(fillSkill(fillAt));
       if (TOM_SKILL[n.inst]) e.add(TOM_SKILL[n.inst]!);
-      if (n.inst === 'snare' && inSnareRun(n.tick)) e.add('snare16');
+      if (n.inst === 'snare' && n.dyn !== 'ghost' && snare16th(n.tick)) e.add('snare16');
       if (pos === 4 || pos === 8) e.add('trip');
     } else if (triplet && pos % 4 === 0) {
       e.add(tripletSkill);
@@ -123,7 +128,7 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
           break;
         case 'snare':
           if (n.dyn === 'ghost') e.add('ghost');
-          else if (pos !== 0 && inSnareRun(n.tick)) e.add('snare16');
+          else if (pos !== 0 && snare16th(n.tick)) e.add('snare16');
           else if (pos === 0) e.add('snare24');
           else if (pos === 6) e.add('snare-and');
           break;

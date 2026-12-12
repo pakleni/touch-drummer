@@ -260,6 +260,9 @@ const FILL_CELLS = {
   sixteenths: [0, 3, 6, 9],
   triplets: [0, 4, 8],
   mixed: [0, 6, 9],
+  // Broken-up sixteenths, with a gap before or after the middle stroke.
+  xx_x: [0, 3, 9],
+  _xxx: [3, 6, 9],
 };
 const DRUMS: Instrument[] = ['snare', 'tom1', 'tom2', 'floor'];
 
@@ -296,7 +299,7 @@ export function generateFill(rng: Rng, unlocked: Set<string>, target?: string): 
     b.fillFrom = fromBeat * PPQ;
 
     const cells: (keyof typeof FILL_CELLS)[] = ['eighths'];
-    if (unlocked.has('snare16')) cells.push('sixteenths', 'mixed');
+    if (unlocked.has('snare16')) cells.push('sixteenths', 'mixed', 'xx_x', '_xxx');
     if (unlocked.has('trip')) cells.push('triplets');
     // Down the kit from the snare, but only over the toms that are open.
     const drums = [DRUMS[0]!, ...DRUMS.slice(1).filter((_, k) => ['tom-high', 'tom-mid', 'tom-floor'].slice(0, k + 1).every((id) => unlocked.has(id)))];

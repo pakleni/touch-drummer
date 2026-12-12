@@ -352,3 +352,17 @@ test('each bar says why the planner put it there', () => {
   }
   assert.deepEqual([...seen].sort(), ['generated', 'repeat', 'written']);
 });
+
+test('broken-up sixteenths on the snare are snare 16ths, and the backbeat and ghost notes keep their own skill', () => {
+  const tagsOf = (snare: string) => {
+    const [bar] = parsePhrase({ id: 't', lanes: { hihat: 'x-x-x-x-x-x-x-x-', snare, kick: 'x-------x-------' } });
+    return new Map(bar!.notes.filter((n) => n.inst === 'snare').map((n) => [n.tick, n.els.filter((e) => ['snare16', 'snare24', 'ghost'].includes(e))]));
+  };
+  assert.deepEqual(tagsOf('----x--x--------').get(21), ['snare16'], 'a lone "a"');
+  const gap = tagsOf('----x-------xx-x');
+  assert.deepEqual([gap.get(12 * 3), gap.get(39), gap.get(45)], [['snare24'], ['snare16'], ['snare16']], 'XX_X, with the backbeat still on 2 & 4');
+  const other = tagsOf('----x-------x-xx');
+  assert.deepEqual([other.get(36), other.get(42), other.get(45)], [['snare24'], ['snare16'], ['snare16']], 'X_XX');
+  assert.deepEqual([...tagsOf('----x-------x---').values()], [['snare24'], ['snare24']], 'a backbeat on its own');
+  assert.deepEqual(tagsOf('----x--g--------').get(21), ['ghost'], 'a ghost note on an "a" stays a ghost note');
+});

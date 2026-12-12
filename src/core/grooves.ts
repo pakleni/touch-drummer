@@ -134,6 +134,14 @@ export const GROOVES: Record<string, Lanes[]> = {
     wide('x-------x-------', '----x-----xxx---', 'x-x-x-x-x-------'),
     wide('x-------x-------', '----x-------xxxx', H16.slice(0, 12) + '----'),
     wide('x-x---x-x-------', '----x-------xxxx', H16.slice(0, 12) + '----'),
+    // Broken-up figures: a lone "a" of 2, a gap in the last beat, a gallop
+    wide('x-------x-------', '----x--x----x---', 'x-x-x-x-x-x-x-x-'),
+    wide('x-x-----x-------', '----x--x----x---', 'x-x-x-x-x-x-x-x-'),
+    wide('x-------x-------', '----x-------xx-x', 'x-x-x-x-x-x-----'),
+    wide('x-x-----x-x-----', '----x-------xx-x', 'x-x-x-x-x-x-----'),
+    wide('x-------x-------', '----x-------x-xx', 'x-x-x-x-x-x-----'),
+    wide('x-x-----x-------', '----x-------x-xx', 'x-x-x-x-x-x-----'),
+    wide('x-----x-x-------', '----x-------xxx-', 'x-x-x-x-x-x-----'),
   ],
   'tom-high': [
     { hihat: 'x-x-x-x-x-x-x---', snare: B, kick: 'x-------x-------', tom1: '--------------xx' },
