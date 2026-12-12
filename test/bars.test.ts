@@ -459,3 +459,26 @@ test('generated half-time bars have the snare on 3 alone, and only once the skil
     if (bar) assert.ok(!barElements(bar).has('halftime'), `seed ${seed}`);
   }
 });
+
+test('every skill has enough written bars to practise when it opens', () => {
+  const bars = PHRASES.flat();
+  ELEMENTS.forEach((e, i) => {
+    const allowed = upTo(e.id);
+    const usable = bars.filter((b) => barElements(b).has(e.id) && [...barElements(b)].every((x) => allowed.has(x)));
+    const distinct = new Set(usable.map((b) => JSON.stringify(b.notes.map((n) => [n.tick, n.inst, n.dyn, n.grace])))).size;
+    // The first three open together and share their bars; the generator makes up the rest for them.
+    assert.ok(distinct >= (i < INITIAL_ELEMENTS ? 8 : MIN_BARS), `${e.id} has only ${distinct} distinct written bars`);
+  });
+});
+
+test('generated hi-hat foot only plays under the ride, and a fill never starts on a rest', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const bar = generateBar(makeRng(seed), ALL, 'pedal');
+    if (bar) assert.ok(!bar.notes.some((n) => n.inst === 'pedal') || !bar.notes.some((n) => n.inst === 'hihat'), `seed ${seed}`);
+    const fill = generateFill(makeRng(seed), ALL, 'fill-long');
+    if (fill) {
+      const first = fill[0]!.fillFrom!;
+      assert.ok(fill[0]!.notes.some((n) => n.tick === first), `seed ${seed}: the fill starts on a rest`);
+    }
+  }
+});

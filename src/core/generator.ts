@@ -178,7 +178,8 @@ const FEATURES: Feature[] = [
   },
   {
     element: 'pedal',
-    fits: () => true,
+    // The foot is for riding: under a hat the hand keeps closed, it would chick against its own cymbal.
+    fits: (t) => t === 'ride' || t === 'crashride',
     apply: (b, _t, rng) => {
       for (const t of rng() < 0.5 ? [12, 36] : BEAT_TICKS) b.add(t, 'pedal');
     },
@@ -326,7 +327,8 @@ export function generateFill(rng: Rng, unlocked: Set<string>, target?: string): 
     const drums = [DRUMS[0]!, ...DRUMS.slice(1).filter((_, k) => ['tom-high', 'tom-mid', 'tom-floor'].slice(0, k + 1).every((id) => unlocked.has(id)))];
     const useToms = drums.length > 1 && rng() < 0.75;
     for (let i = 0; i < beats; i++) {
-      const cell = FILL_CELLS[pick(rng, cells)];
+      // A fill that starts on a rest sounds like a missed entry, so the first cell always has a stroke on the beat.
+      const cell = FILL_CELLS[pick(rng, i === 0 ? cells.filter((c) => FILL_CELLS[c][0] === 0) : cells)];
       // Move down the kit from the snare toward the floor tom.
       const step = useToms ? Math.min(drums.length - 1, Math.round((i * (drums.length - 1)) / Math.max(1, beats - 1)) + (beats === 1 ? 1 : 0)) : 0;
       for (const o of cell) b.add((fromBeat + i) * PPQ + o, drums[step]!);
