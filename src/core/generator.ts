@@ -185,7 +185,14 @@ const FEATURES: Feature[] = [
     apply: (b, _t, rng) => {
       // Flams in one bar, drags in another. Flams are far more common, so they get three bars in four.
       const grace = rng() < 0.75 ? 1 : 2;
-      for (const n of b.notes) if (n.inst === 'snare' && n.dyn === 'normal' && (n.tick === 12 || n.tick === 36) && (rng() < 0.6 || n.tick === 36)) n.grace = grace;
+      for (const n of [...b.notes]) {
+        if (n.inst !== 'snare' || n.dyn !== 'normal' || (n.tick !== 12 && n.tick !== 36) || !(rng() < 0.6 || n.tick === 36)) continue;
+        // The hand that flams isn't on the cymbal then, and a crash keeps the hand it has.
+        if (b.has(n.tick, 'crash')) continue;
+        n.grace = grace;
+        b.remove(n.tick, 'hihat', 'openhat', 'ride');
+        if (grace === 2) b.remove(n.tick - 3, 'hihat', 'openhat', 'ride');
+      }
     },
   },
 ];

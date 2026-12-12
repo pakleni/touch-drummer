@@ -43,6 +43,9 @@ export function parsePhrase(spec: PhraseSpec): Phrase {
   }
   if (spec.fillFrom !== undefined) bars[0]!.fillFrom = (spec.fillFrom - 1) * PPQ;
   bars.forEach((bar, i) => {
+    // The hand that plays a flam or drag has left the cymbal for that stroke (and, for a drag, the sixteenth before it).
+    const left = new Set(bar.notes.filter((n) => n.grace).flatMap((n) => (n.grace === 2 ? [n.tick, n.tick - 3] : [n.tick])));
+    bar.notes = bar.notes.filter((n) => !(left.has(n.tick) && (n.inst === 'hihat' || n.inst === 'openhat' || n.inst === 'ride')));
     sortNotes(bar.notes);
     tagBar(bar, { resolve: spec.fillFrom !== undefined && i === 1 ? fillSkill(bars[0]!.fillFrom!) : undefined });
   });

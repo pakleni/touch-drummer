@@ -287,7 +287,7 @@ export const GROOVES: Record<string, Lanes[]> = {
     beat('x-------x---', '---x-----x--', 'xxxxxxxxxxxx'),
     beat('x-----x-x---', '---x-----x--', 'xxxxxxxxxxxx'),
     // triplets with ghost notes: the ghost notes sit where the hat rests
-    beat('x-x---x-x---', '---x-----x--', 'xxxxxxxxxxxx'),
+    beat('x-x---x-x---', '--gx----gx--', 'xxxxxxxxxxxx'),
     ride('x-x---x-----', '---x-----x--', 'xxxxxxxxxxxx'),
     // more straight triplets: kicks in other places, accents, an open hat, the ride
     beat('x----x------', '---x-----x--', 'xxxxxxxxxxxx'),

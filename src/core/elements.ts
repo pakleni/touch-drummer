@@ -46,13 +46,13 @@ export const ELEMENT_IDS = ELEMENTS.map((e) => e.id);
 export const INITIAL_ELEMENTS = 3;
 export const elementById = (id: string): Element | undefined => ELEMENTS.find((e) => e.id === id);
 
-/** Runs of notes that are each a sixteenth after the last. */
-function chains(ticks: number[]): number[][] {
+/** Runs of notes that are each a sixteenth after the last, or with `gaps` given, any of those distances (4 is a triplet). */
+function chains(ticks: number[], gaps: number[] = [3]): number[][] {
   const sorted = [...new Set(ticks)].sort((a, b) => a - b);
   const out: number[][] = [];
   let run: number[] = [];
   for (const t of sorted) {
-    if (run.length && t - run[run.length - 1]! === 3) run.push(t);
+    if (run.length && gaps.includes(t - run[run.length - 1]!)) run.push(t);
     else {
       if (run.length) out.push(run);
       run = [t];
@@ -88,8 +88,34 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
   const onEA = (tick: number) => p(tick) === 3 || p(tick) === 9;
   const snare16th = (tick: number) =>
     inSnareRun(tick) || onEA(tick) || openSnare.some((o) => Math.abs(o.tick - tick) === 3 && onEA(o.tick));
-  const kickChains = chains(groove.filter((n) => n.inst === 'kick').map((n) => n.tick));
+  const kickChains = chains(groove.filter((n) => n.inst === 'kick').map((n) => n.tick), [3, 4]);
   const kickRun = (tick: number) => kickChains.find((c) => c.includes(tick))?.length ?? 1;
+
+  /** What a stroke is on its own, kept when the time feel or a fill claims it as well. */
+  const own = (n: Note, pos: number, e: Set<string>) => {
+    switch (n.inst) {
+      case 'crash':
+        e.add(crashRide ? 'ride' : 'crash1');
+        break;
+      case 'ride':
+      case 'pedal':
+        e.add(n.inst);
+        break;
+      case 'openhat':
+        e.add('open');
+        break;
+      case 'kick':
+        if (pos === 0) e.add('kick13');
+        else if (pos === 6) e.add('kick-and');
+        else if (pos === 3 || pos === 9) e.add('kick-ea');
+        break;
+      case 'snare':
+        if (n.dyn !== 'ghost' && pos === 0) e.add('snare24');
+        break;
+      default:
+        if (TOM_SKILL[n.inst]) e.add(TOM_SKILL[n.inst]!);
+    }
+  };
 
   for (const n of bar.notes) {
     const e = new Set<string>();
@@ -99,8 +125,10 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
       if (TOM_SKILL[n.inst]) e.add(TOM_SKILL[n.inst]!);
       if (n.inst === 'snare' && n.dyn !== 'ghost' && snare16th(n.tick)) e.add('snare16');
       if (pos === 4 || pos === 8) e.add('trip');
+      own(n, pos, e);
     } else if (triplet && pos % 4 === 0) {
       e.add(tripletSkill);
+      own(n, pos, e);
     } else if (TOM_SKILL[n.inst]) {
       e.add(TOM_SKILL[n.inst]!);
     } else {
@@ -169,9 +197,16 @@ export function handClashes(notes: Note[]): Note[] {
 /** Whether a bar can be played by two hands and two feet, with one cymbal keeping time. */
 export function isPlayable(bar: Bar): boolean {
   const byTick = Map.groupBy(bar.notes, (n) => n.tick);
-  for (const notes of byTick.values()) {
+  // A flam or drag is a second stroke by the same hand, and a drag also takes the sixteenth before.
+  const graced = new Map<number, number>();
+  for (const n of bar.notes) {
+    if (!n.grace) continue;
+    graced.set(n.tick, (graced.get(n.tick) ?? 0) + 1);
+    if (n.grace === 2) graced.set(n.tick - 3, (graced.get(n.tick - 3) ?? 0) + 1);
+  }
+  for (const [tick, notes] of byTick) {
     const hands = notes.filter((n) => !FEET.includes(n.inst as Instrument));
-    if (hands.length > 2) return false;
+    if (hands.length + (graced.get(tick) ?? 0) > 2) return false;
     if (hands.some((n) => n.inst === 'hihat') && hands.some((n) => n.inst === 'openhat')) return false;
   }
   const has = (i: Instrument) => bar.notes.some((n) => n.inst === i);
@@ -179,6 +214,6 @@ export function isPlayable(bar: Bar): boolean {
   // A crash that keeps the time takes the place of the other cymbals.
   if (bar.notes.filter((n) => n.inst === 'crash').length >= 4 && (has('ride') || has('hihat') || has('openhat'))) return false;
   // Three kicks in a row need a second pedal, which a standard kit doesn't have.
-  if (chains(bar.notes.filter((n) => n.inst === 'kick').map((n) => n.tick)).some((c) => c.length > 2)) return false;
+  if (chains(bar.notes.filter((n) => n.inst === 'kick').map((n) => n.tick), [3, 4]).some((c) => c.length > 2)) return false;
   return !handClashes(bar.notes).length;
 }

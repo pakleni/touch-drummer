@@ -60,6 +60,17 @@ test('grooves filed under an element use it, and nothing that comes later', () =
   }
 });
 
+test('hand-named bars use their skill, and nothing that comes later', () => {
+  const named = PHRASES.filter((p) => !p[0]!.source!.includes('+') && ELEMENTS.some((e) => p[0]!.source!.replace(/-\d+$/, '') === e.id));
+  assert.ok(named.length > 20, `${named.length}`);
+  for (const phrase of named) {
+    const source = phrase[0]!.source!;
+    const element = source.replace(/-\d+$/, '');
+    const used = new Set(phrase.flatMap((b) => [...barElements(b)]));
+    for (const el of used) assert.ok(upTo(element).has(el), `${source} uses ${el}`);
+  }
+});
+
 test('no phrase is written twice', () => {
   const seen = new Map<string, string>();
   for (const phrase of PHRASES) {
@@ -365,4 +376,38 @@ test('broken-up sixteenths on the snare are snare 16ths, and the backbeat and gh
   assert.deepEqual([other.get(36), other.get(42), other.get(45)], [['snare24'], ['snare16'], ['snare16']], 'X_XX');
   assert.deepEqual([...tagsOf('----x-------x---').values()], [['snare24'], ['snare24']], 'a backbeat on its own');
   assert.deepEqual(tagsOf('----x--g--------').get(21), ['ghost'], 'a ghost note on an "a" stays a ghost note');
+});
+
+test('strokes keep their own skill inside triplet bars and fills', () => {
+  const one = (lanes: Record<string, string>, fillFrom?: number) => parsePhrase({ id: 't', lanes, ...(fillFrom ? { fillFrom } : {}) } as never)[0]!;
+  const tags = (bar: Bar, inst: string, tick: number) => bar.notes.find((n) => n.inst === inst && n.tick === tick)!.els;
+  const trip = one({ crash: 'x-----------', hihat: '-xxxxxxxxxxx', snare: '---x-----x--', kick: 'x-----x-----', pedal: '--x---------' });
+  assert.ok(tags(trip, 'crash', 0).includes('crash1') && tags(trip, 'crash', 0).includes('trip'), 'a crash');
+  assert.ok(tags(trip, 'pedal', 8).includes('pedal'), 'the foot');
+  assert.ok(tags(trip, 'snare', 12).includes('snare24'), 'the backbeat');
+  const fill = one({ hihat: 'x-x-x-x-x-x-----', snare: '----x-------xx-x', kick: 'x-------x-----x-' }, 4);
+  assert.ok(tags(fill, 'kick', 42).includes('kick-and') || tags(fill, 'kick', 42).includes('fill-beat'), 'a kick in a fill');
+  const hand = one({ hihat: 'x-x-x-x-x-x-x-x-', snare: '----x-------x---', kick: 'x-------x-----x-' }, 4);
+  assert.ok(tags(hand, 'kick', 42).includes('kick-and'), 'a kick on the "&" in a fill is kick-and');
+});
+
+test('a double kick on a triplet counts as kick doubles, and three in a row are not playable', () => {
+  const [bar] = parsePhrase({ id: 't', lanes: { hihat: 'xxxxxxxxxxxx', snare: '---x-----x--', kick: 'xx----x-----' } });
+  assert.ok(bar!.notes.filter((n) => n.inst === 'kick' && n.tick < 8).every((n) => n.els.includes('dkick')));
+  const [three] = parsePhrase({ id: 't', lanes: { hihat: 'xxxxxxxxxxxx', snare: '---x-----x--', kick: 'xxx---------' } });
+  assert.equal(isPlayable(three!), false);
+});
+
+test('a flam or drag takes a hand, so it never sits on a cymbal stroke', () => {
+  for (const id of ['flam-1', 'flam-2', 'flam-3']) {
+    const [bar] = PHRASES.find((p) => p[0]!.source === id)!;
+    for (const g of bar!.notes.filter((n) => n.grace)) assert.ok(!bar!.notes.some((n) => n.tick === g.tick && ['hihat', 'openhat', 'ride'].includes(n.inst)), `${id} at ${g.tick}`);
+  }
+  const [bar] = parsePhrase({ id: 't', lanes: { crash: 'x-------', snare: '--f---f-', kick: 'x---x---' } });
+  bar!.notes.find((n) => n.inst === 'crash')!.tick = 12;
+  assert.equal(isPlayable(bar!), false, 'a crash under a flam is three hands');
+  for (let seed = 0; seed < 300; seed++) {
+    const g = generateBar(makeRng(seed), ALL, 'grace');
+    if (g) assert.ok(isPlayable(g), `seed ${seed}`);
+  }
 });
