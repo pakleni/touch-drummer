@@ -183,6 +183,13 @@ export const GROOVES: Record<string, Lanes[]> = {
     { hihat: 'x-x-x-x-x-x-x---', openhat: '--------------x-', snare: B, kick: 'x--x-----x------' },
     { hihat: 'x-x-x-x-x-----x-', openhat: '----------x-----', snare: B, kick: 'x-----x---x--x--' },
     { hihat: 'x---x-x-x-x-x-x-', openhat: '--x-------------', snare: B, kick: 'x--x----x-------' },
+    // Opened on an "e" or "a", with the closed hat on the eighths
+    { hihat: 'x-x-x-x-x-x-x-x-', openhat: '---------------x', snare: B, kick: 'x-------x-----x-' },
+    { hihat: 'x-x-x-x-x-x-x-x-', openhat: '-------x--------', snare: B, kick: 'x-------x-x-----' },
+    { hihat: 'x-x-x-x-x-x-x-x-', openhat: '---------x------', snare: B, kick: 'x--x----x-------' },
+    { hihat: 'x-x-x-x-x-x-x-x-', openhat: '---x------------', snare: B, kick: 'x-------x-x-----' },
+    { hihat: 'x-x-x-x-x-x-x-x-', openhat: '-------------x--', snare: B, kick: 'x--x----x-------' },
+    { hihat: 'x-x-x-x-x-x-x-x-', openhat: '-------x-------x', snare: B, kick: 'x-------x-------' },
   ],
   ride: [
     ride('x-x-x-x-'),

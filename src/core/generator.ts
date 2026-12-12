@@ -138,7 +138,8 @@ const FEATURES: Feature[] = [
     element: 'open',
     fits: (t) => t === 'hat8' || t === 'hat16',
     apply: (b, _t, rng) => {
-      const t = some(rng, AND_TICKS, 1)[0]!;
+      // Mostly on the "&", sometimes on an "e" or "a" instead.
+      const t = some(rng, rng() < 0.3 ? EA_TICKS : AND_TICKS, 1)[0]!;
       b.remove(t, 'hihat');
       b.add(t, 'openhat');
     },

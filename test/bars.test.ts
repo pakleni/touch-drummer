@@ -411,3 +411,21 @@ test('a flam or drag takes a hand, so it never sits on a cymbal stroke', () => {
     if (g) assert.ok(isPlayable(g), `seed ${seed}`);
   }
 });
+
+test('one opening on an "e" or "a" does not turn an eighth-note groove into hi-hat 16ths', () => {
+  const [bar] = parsePhrase({ id: 't', lanes: { hihat: 'x-x-x-x-x-x-x-x-', openhat: '---------------x', snare: '----x-------x---', kick: 'x-------x-----x-' } });
+  const els = new Set(bar!.notes.filter((n) => n.inst === 'hihat' || n.inst === 'openhat').flatMap((n) => n.els));
+  assert.ok(els.has('open') && els.has('hat8') && !els.has('hat16'), [...els].join());
+  assert.ok(isPlayable(bar!));
+  const sixteenths = parsePhrase({ id: 't', lanes: { hihat: 'xxxxxxxxxxxxxxxx', snare: '----x-------x---', kick: 'x-------x-------' } })[0]!;
+  assert.ok(sixteenths.notes.some((n) => n.els.includes('hat16')), 'two or more closed strokes on e/a still are');
+});
+
+test('generated open hi-hats sometimes sit on an "e" or "a"', () => {
+  const ticks = new Set<number>();
+  for (let seed = 0; seed < 400; seed++) {
+    const bar = generateBar(makeRng(seed), ALL, 'open');
+    for (const n of bar?.notes ?? []) if (n.inst === 'openhat') ticks.add(n.tick % 12);
+  }
+  assert.ok(ticks.has(6) && (ticks.has(3) || ticks.has(9)), [...ticks].join());
+});

@@ -78,9 +78,8 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
   // Four or more crashes in a bar keep the time: the crash is ridden, not struck.
   const crashRide = groove.filter((n) => n.inst === 'crash').length >= 4;
   const tripletSkill = !middle && last ? 'shuffle' : 'trip';
-  const sixteenthCymbal = groove.some(
-    (n) => (n.inst === 'hihat' || n.inst === 'openhat' || n.inst === 'ride') && (p(n.tick) === 3 || p(n.tick) === 9),
-  );
+  // Sixteenths on the hi-hat: at least two closed strokes on an "e" or "a". One opening on an "e" doesn't change the groove.
+  const sixteenthCymbal = groove.filter((n) => n.inst === 'hihat' && (p(n.tick) === 3 || p(n.tick) === 9)).length >= 2;
   const snareRuns = chains(bar.notes.filter((n) => n.inst === 'snare' && n.dyn !== 'ghost').map((n) => n.tick)).filter((c) => c.length >= 3);
   const inSnareRun = (tick: number) => snareRuns.some((c) => c.includes(tick));
   // Snare 16ths: a run of three or more, a stroke on an "e" or "a", or one right beside such a stroke ("XX_X" is one figure).
@@ -189,7 +188,7 @@ const isDrum = (n: Note) => n.inst === 'snare' || TOMS.includes(n.inst);
 export function handClashes(notes: Note[]): Note[] {
   const drums = notes.filter(isDrum);
   const running = new Set(chains(drums.filter((n) => n.dyn !== 'ghost').map((n) => n.tick)).filter((c) => c.length >= 3).flat());
-  const sixteenths = notes.some((n) => CYMBALS.includes(n.inst) && (n.tick % PPQ === 3 || n.tick % PPQ === 9));
+  const sixteenths = notes.filter((n) => (n.inst === 'hihat' || n.inst === 'ride') && (n.tick % PPQ === 3 || n.tick % PPQ === 9)).length >= 2;
   const struck = new Set(drums.map((n) => n.tick));
   return notes.filter((n) => CYMBALS.includes(n.inst) && (running.has(n.tick) || (sixteenths && n.inst !== 'crash' && struck.has(n.tick))));
 }
