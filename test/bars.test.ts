@@ -482,3 +482,11 @@ test('generated hi-hat foot only plays under the ride, and a fill never starts o
     }
   }
 });
+
+test('a snare in a fill belongs to the fill, and the snare on 3 in half-time triplets is half-time', () => {
+  const fill = parsePhrase({ id: 't', fillFrom: 3, lanes: { hihat: 'xxxx----', snare: '--x-x-x-', kick: 'x-------' } } as never)[0]!;
+  for (const n of fill.notes.filter((x) => x.inst === 'snare' && x.tick >= 24)) assert.ok(!n.els.includes('snare24'), `snare at ${n.tick}`);
+  assert.ok(fill.notes.find((n) => n.inst === 'snare' && n.tick === 12)!.els.includes('snare24'), 'the backbeat before the fill is still the backbeat');
+  const half = parsePhrase({ id: 't', lanes: { hihat: 'xxxxxxxxxxxx', snare: '------x-----', kick: 'x-----------' } })[0]!;
+  assert.deepEqual(half.notes.find((n) => n.inst === 'snare')!.els.filter((e) => e.startsWith('snare') || e === 'halftime'), ['halftime']);
+});

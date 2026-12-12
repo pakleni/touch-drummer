@@ -96,7 +96,7 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
   const kickRun = (tick: number) => kickChains.find((c) => c.includes(tick))?.length ?? 1;
 
   /** What a stroke is on its own, kept when the time feel or a fill claims it as well. */
-  const own = (n: Note, pos: number, e: Set<string>) => {
+  const own = (n: Note, pos: number, e: Set<string>, inFill = false) => {
     switch (n.inst) {
       case 'crash':
         e.add(crashRide ? 'ride' : 'crash1');
@@ -114,7 +114,8 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
         else if (pos === 3 || pos === 9) e.add('kick-ea');
         break;
       case 'snare':
-        if (n.dyn !== 'ghost' && pos === 0) e.add('snare24');
+        // A snare in a fill belongs to the fill. In a groove it is the backbeat, or the half-time snare.
+        if (!inFill && n.dyn !== 'ghost' && pos === 0) e.add(halfTime ? 'halftime' : 'snare24');
         break;
       default:
         if (TOM_SKILL[n.inst]) e.add(TOM_SKILL[n.inst]!);
@@ -129,7 +130,7 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
       if (TOM_SKILL[n.inst]) e.add(TOM_SKILL[n.inst]!);
       if (n.inst === 'snare' && n.dyn !== 'ghost' && snare16th(n.tick)) e.add('snare16');
       if (pos === 4 || pos === 8) e.add('trip');
-      own(n, pos, e);
+      own(n, pos, e, true);
     } else if (triplet && pos % 4 === 0) {
       e.add(tripletSkill);
       own(n, pos, e);
