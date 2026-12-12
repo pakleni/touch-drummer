@@ -18,6 +18,8 @@ export const zh: Dict = {
   Ride: '叮叮镲',
   'Open hi-hat': '开踩镲',
   'Hi-hat': '踩镲',
+  'Half-time': '半拍律动',
+  'Keep the hi-hat going and play the snare on beat 3 alone, then feel it as half speed.': '保持踩镲不停，只在第三拍敲军鼓，感觉像速度减半。',
   'High tom': '高音嗵鼓',
   'Mid tom': '中音嗵鼓',
   Snare: '军鼓',

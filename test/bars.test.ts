@@ -429,3 +429,33 @@ test('generated open hi-hats sometimes sit on an "e" or "a"', () => {
   }
   assert.ok(ticks.has(6) && (ticks.has(3) || ticks.has(9)), [...ticks].join());
 });
+
+test('a snare on 3 with none on 2 or 4 is half-time, and a normal backbeat is not', () => {
+  const tag = (snare: string) => {
+    const [bar] = parsePhrase({ id: 't', lanes: { hihat: 'x-x-x-x-x-x-x-x-', snare, kick: 'x---------------' } });
+    return [...new Set(bar!.notes.filter((n) => n.inst === 'snare').flatMap((n) => n.els))];
+  };
+  assert.deepEqual(tag('--------x-------'), ['halftime']);
+  assert.deepEqual(tag('----x-------x---'), ['snare24']);
+  assert.deepEqual(tag('----x---x-------'), ['snare24'], 'with a backbeat on 2 it is not half-time');
+  assert.ok(ELEMENTS.findIndex((e) => e.id === 'halftime') === ELEMENTS.findIndex((e) => e.id === 'snare16') + 1, 'it comes right after snare16');
+  assert.ok(ELEMENTS.findIndex((e) => e.id === 'halftime') + 1 === ELEMENTS.findIndex((e) => e.id === 'tom-high'), 'and right before the toms');
+});
+
+test('generated half-time bars have the snare on 3 alone, and only once the skill is open', () => {
+  const open = upTo('halftime');
+  let made = 0;
+  for (let seed = 0; seed < 200; seed++) {
+    const bar = generateBar(makeRng(seed), open, 'halftime');
+    if (!bar) continue;
+    made++;
+    const snares = bar.notes.filter((n) => n.inst === 'snare' && n.dyn !== 'ghost').map((n) => n.tick);
+    assert.deepEqual(snares.filter((t) => t % 12 === 0 && t !== 0), [24], `seed ${seed}`);
+    assert.ok(isPlayable(bar));
+  }
+  assert.ok(made > 150, `${made}`);
+  for (let seed = 0; seed < 200; seed++) {
+    const bar = generateBar(makeRng(seed), upTo('snare16'));
+    if (bar) assert.ok(!barElements(bar).has('halftime'), `seed ${seed}`);
+  }
+});

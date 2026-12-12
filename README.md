@@ -41,7 +41,7 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
 - **Unlocking:** when every open skill is mastered, the next one opens, and it stays open even if an
   earlier one slips. Mastering at a faster tempo counts at slower ones. Up to 10% faster, mastered skills
   stay open and start from their old numbers at half weight; beyond that, the later skills close until
-  they are earned at the new tempo. When all 23 are mastered, the results offer +5 BPM.
+  they are earned at the new tempo. When all 24 are mastered, the results offer +5 BPM.
 - **Focus:** every lesson is built around one skill: an open one that hasn't been in enough bars to judge
   comes first, then the one furthest from mastery. The focus is in the first bar and never missing from two
   bars in a row, so at least half the lesson; the other bars lean on weak skills, with mastered ones still
@@ -65,8 +65,8 @@ skip it. With no kit connected, the keyboard plays the drums and the note bar sh
   They are kept in the browser's IndexedDB, apart from the rest of the save, and an export carries them inside
   their lessons.
 
-The 23 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
-crash hits · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16ths · high tom · mid tom · floor
+The 24 skills, in order: hi-hat 8ths, kick 1 & 3, snare 2 & 4 (open from the start) · kick on the "&" ·
+crash hits · snare on the "&" · hi-hat 16ths · kick on "e"/"a" · snare 16ths · half-time · high tom · mid tom · floor
 tom · one-beat fills · open hi-hat · ride · long fills · ghost notes · accents · hi-hat
 foot · kick doubles · triplets · shuffle · grace notes (flams and drags). Everything can be played on a standard kit with one bass pedal.
 

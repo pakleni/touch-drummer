@@ -145,6 +145,19 @@ const FEATURES: Feature[] = [
     },
   },
   {
+    element: 'halftime',
+    fits: (t) => t === 'hat8' || t === 'hat16',
+    apply: (b, time) => {
+      // The snare moves from 2 and 4 to 3, and the hand that was on it goes back to the hat.
+      for (const t of [12, 36]) {
+        b.remove(t, 'snare', 'kick');
+        if (time === 'hat16') b.add(t, 'hihat');
+      }
+      b.remove(24, 'kick');
+      b.add(24, 'snare');
+    },
+  },
+  {
     element: 'ghost',
     fits: () => true,
     apply: (b, time, rng) => {

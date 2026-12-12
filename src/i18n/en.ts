@@ -22,6 +22,8 @@ export const en = {
   Ride: 'Ride',
   'Open hi-hat': 'Open hi-hat',
   'Hi-hat': 'Hi-hat',
+  'Half-time': 'Half-time',
+  'Keep the hi-hat going and play the snare on beat 3 alone, then feel it as half speed.': 'Keep the hi-hat going and play the snare on beat 3 alone, then feel it as half speed.',
   'High tom': 'High tom',
   'Mid tom': 'Mid tom',
   Snare: 'Snare',

@@ -19,6 +19,8 @@ export const ru: Dict = {
   Ride: 'Райд',
   'Open hi-hat': 'Открытый хай-хэт',
   'Hi-hat': 'Хай-хэт',
+  'Half-time': 'Хаф-тайм',
+  'Keep the hi-hat going and play the snare on beat 3 alone, then feel it as half speed.': 'Держи хай-хэт и играй малый барабан только на третьей доле, ощущая это как вдвое медленнее.',
   'High tom': 'Высокий том',
   'Mid tom': 'Средний том',
   Snare: 'Малый барабан',

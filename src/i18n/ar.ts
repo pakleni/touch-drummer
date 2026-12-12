@@ -19,6 +19,8 @@ export const ar: Dict = {
   Ride: 'رايد',
   'Open hi-hat': 'هاي هات مفتوح',
   'Hi-hat': 'هاي هات',
+  'Half-time': 'نصف الزمن',
+  'Keep the hi-hat going and play the snare on beat 3 alone, then feel it as half speed.': 'واصل العزف على الهاي-هات واعزف السنير على النبضة الثالثة وحدها، واشعر به كأنه بنصف السرعة.',
   'High tom': 'توم عالٍ',
   'Mid tom': 'توم متوسط',
   Snare: 'سنير',

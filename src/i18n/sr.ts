@@ -19,6 +19,8 @@ export const sr: Dict = {
   Ride: 'Rajd',
   'Open hi-hat': 'Otvoren hi-hat',
   'Hi-hat': 'Hi-hat',
+  'Half-time': 'Pola tempa',
+  'Keep the hi-hat going and play the snare on beat 3 alone, then feel it as half speed.': 'Drži hi-het i udaraj doboš samo na trećoj dobi, osećajući to kao upola sporije.',
   'High tom': 'Visoki tom',
   'Mid tom': 'Srednji tom',
   Snare: 'Doboš',

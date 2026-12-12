@@ -26,6 +26,7 @@ export const ELEMENTS: Element[] = [
   { id: 'hat16', name: 'Hi-hat 16ths', hint: 'Alternate your hands, right-left, and let the right drop to the snare on 2 and 4.' },
   { id: 'kick-ea', name: 'Kick on "e" / "a"', hint: 'Count "1 e and a" aloud and place the kick exactly on the "e" or the "a".' },
   { id: 'snare16', name: 'Snare 16ths', hint: 'Count "1 e & a" aloud and keep your hands alternating through the gaps.' },
+  { id: 'halftime', name: 'Half-time', hint: 'Keep the hi-hat going and play the snare on beat 3 alone, then feel it as half speed.' },
   { id: 'tom-high', name: 'High tom', hint: 'Move to the high tom early and play it as relaxed as the snare, right hand first.' },
   { id: 'tom-mid', name: 'Mid tom', hint: 'Walk from the high tom down to the mid tom, alternating hands without rushing.' },
   { id: 'tom-floor', name: 'Floor tom', hint: 'Turn from the hips to reach the floor tom, and keep your hands alternating.' },
@@ -87,6 +88,10 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
   const onEA = (tick: number) => p(tick) === 3 || p(tick) === 9;
   const snare16th = (tick: number) =>
     inSnareRun(tick) || onEA(tick) || openSnare.some((o) => Math.abs(o.tick - tick) === 3 && onEA(o.tick));
+  // Half-time: the snare is on 3 and not on 2 or 4, so the strokes on the beats are not the backbeat.
+  const halfTime =
+    groove.some((n) => n.inst === 'snare' && n.dyn !== 'ghost' && n.tick === 24) &&
+    !groove.some((n) => n.inst === 'snare' && n.dyn !== 'ghost' && (n.tick === 12 || n.tick === 36));
   const kickChains = chains(groove.filter((n) => n.inst === 'kick').map((n) => n.tick), [3, 4]);
   const kickRun = (tick: number) => kickChains.find((c) => c.includes(tick))?.length ?? 1;
 
@@ -156,7 +161,7 @@ export function tagBar(bar: Bar, { resolve }: { resolve?: string } = {}): void {
         case 'snare':
           if (n.dyn === 'ghost') e.add('ghost');
           else if (pos !== 0 && snare16th(n.tick)) e.add('snare16');
-          else if (pos === 0) e.add('snare24');
+          else if (pos === 0) e.add(halfTime ? 'halftime' : 'snare24');
           else if (pos === 6) e.add('snare-and');
           break;
       }

@@ -18,6 +18,8 @@ export const de: Dict = {
   Ride: 'Ride',
   'Open hi-hat': 'Offene Hi-Hat',
   'Hi-hat': 'Hi-Hat',
+  'Half-time': 'Halftime',
+  'Keep the hi-hat going and play the snare on beat 3 alone, then feel it as half speed.': 'Lass die Hi-Hat weiterlaufen, spiel die Snare nur auf Zählzeit 3 und fühl es wie halbe Geschwindigkeit.',
   'High tom': 'Hohes Tom',
   'Mid tom': 'Mittleres Tom',
   Snare: 'Snare',

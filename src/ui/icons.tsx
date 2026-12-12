@@ -71,6 +71,7 @@ const ELEMENT_ICONS: Record<string, { glyph: Glyph; mark?: string }> = {
   hat16: { glyph: 'hihat', mark: '16' },
   'kick-ea': { glyph: 'kick', mark: 'e a' },
   snare16: { glyph: 'snare', mark: '16' },
+  halftime: { glyph: 'snare', mark: '3' },
   'tom-high': { glyph: 'tom', mark: '1' },
   'tom-mid': { glyph: 'tom', mark: '2' },
   'tom-floor': { glyph: 'tom', mark: '3' },
